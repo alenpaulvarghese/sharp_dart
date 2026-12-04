@@ -1,0 +1,9 @@
+name: flutter_sharp_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  - packages/sharp_dart
+  - packages/flutter_sharp

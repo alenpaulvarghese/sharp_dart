@@ -1,0 +1,15 @@
+# Third-Party Licenses
+
+## libvips
+- **License:** GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)
+- **Website:** https://www.libvips.org/
+- **Distribution:** `sharp-rs` downloads a checksum-pinned prebuilt `libvips` shared library (`libvips-cpp.*.dylib` / `libvips-cpp.so.*` / `libvips-42.dll`) which is dynamically linked at runtime.
+- **Redistribution note:** If you distribute an application bundling the prebuilt `libvips` shared library, include the LGPL-3.0 license notice and allow users to replace the dynamically linked `libvips` library in accordance with LGPL-3.0.
+
+## sharp-rs
+- **License:** Apache-2.0
+- **Repository:** https://github.com/alenpaulvarghese/sharp-rs
+
+## flutter_rust_bridge
+- **License:** MIT
+- **Repository:** https://github.com/fzyzcjy/flutter_rust_bridge

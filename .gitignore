@@ -1,0 +1,31 @@
+# Rust / Cargo
+/rust/target/
+**/target/
+**/*.rs.bk
+
+# Dart / Flutter
+.dart_tool/
+.packages
+pubspec.lock
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# macOS / Xcode / CocoaPods
+**/macos/Flutter/ephemeral/
+**/macos/Pods/
+**/macos/Podfile.lock
+**/.symlinks/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# Linux / Windows build outputs
+**/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
+
+# IDE & OS
+.DS_Store
+.idea/
+.vscode/
+*.iml
