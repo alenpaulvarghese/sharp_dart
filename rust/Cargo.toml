@@ -1,0 +1,18 @@
+[package]
+name = "flutter_sharp_bridge"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Thin flutter_rust_bridge wrapper around sharp-rs"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+sharp-rs = { version = "0.4", features = ["bundled", "tokio"] }
+tokio = { version = "1.35", features = ["rt", "sync"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

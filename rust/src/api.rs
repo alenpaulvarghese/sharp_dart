@@ -1,0 +1,595 @@
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+use flutter_rust_bridge::frb;
+use sharp_rs::{
+    Angle, BlendMode, Color, FailOn, Fit, Format, Gravity, Metadata, Overlay, Sharp, SharpError,
+};
+use tokio::task::AbortHandle;
+
+enum TaskState {
+    Running(AbortHandle),
+    CancelledBeforeStart(Instant),
+}
+
+static ACTIVE_TASKS: LazyLock<Mutex<HashMap<u64, TaskState>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+struct TaskGuard {
+    task_id: u64,
+}
+
+impl Drop for TaskGuard {
+    fn drop(&mut self) {
+        if let Ok(mut map) = ACTIVE_TASKS.lock() {
+            map.remove(&self.task_id);
+        }
+    }
+}
+
+fn prune_stale_cancellations(map: &mut HashMap<u64, TaskState>) {
+    if map.len() > 64 {
+        let ttl = Duration::from_secs(30);
+        map.retain(|_, state| match state {
+            TaskState::Running(_) => true,
+            TaskState::CancelledBeforeStart(at) => at.elapsed() < ttl,
+        });
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum SharpInputDto {
+    Bytes(Vec<u8>),
+    File(String),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum FitDto {
+    Cover,
+    Contain,
+    Fill,
+    Inside,
+    Outside,
+}
+
+impl From<FitDto> for Fit {
+    fn from(value: FitDto) -> Self {
+        match value {
+            FitDto::Cover => Fit::Cover,
+            FitDto::Contain => Fit::Contain,
+            FitDto::Fill => Fit::Fill,
+            FitDto::Inside => Fit::Inside,
+            FitDto::Outside => Fit::Outside,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum FailOnDto {
+    None,
+    Truncated,
+    Error,
+    Warning,
+}
+
+impl From<FailOnDto> for FailOn {
+    fn from(value: FailOnDto) -> Self {
+        match value {
+            FailOnDto::None => FailOn::None,
+            FailOnDto::Truncated => FailOn::Truncated,
+            FailOnDto::Error => FailOn::Error,
+            FailOnDto::Warning => FailOn::Warning,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum AngleDto {
+    D90,
+    D180,
+    D270,
+}
+
+impl From<AngleDto> for Angle {
+    fn from(value: AngleDto) -> Self {
+        match value {
+            AngleDto::D90 => Angle::D90,
+            AngleDto::D180 => Angle::D180,
+            AngleDto::D270 => Angle::D270,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum FormatDto {
+    Jpeg,
+    Png,
+    Webp,
+    Avif,
+    Gif,
+}
+
+impl From<FormatDto> for Format {
+    fn from(value: FormatDto) -> Self {
+        match value {
+            FormatDto::Jpeg => Format::Jpeg,
+            FormatDto::Png => Format::Png,
+            FormatDto::Webp => Format::Webp,
+            FormatDto::Avif => Format::Avif,
+            FormatDto::Gif => Format::Gif,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ColorDto {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+impl From<ColorDto> for Color {
+    fn from(c: ColorDto) -> Self {
+        Color::rgba(c.r, c.g, c.b, c.a)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum GravityDto {
+    Center,
+    North,
+    Northeast,
+    East,
+    Southeast,
+    South,
+    Southwest,
+    West,
+    Northwest,
+}
+
+impl From<GravityDto> for Gravity {
+    fn from(g: GravityDto) -> Self {
+        match g {
+            GravityDto::Center => Gravity::Center,
+            GravityDto::North => Gravity::North,
+            GravityDto::Northeast => Gravity::Northeast,
+            GravityDto::East => Gravity::East,
+            GravityDto::Southeast => Gravity::Southeast,
+            GravityDto::South => Gravity::South,
+            GravityDto::Southwest => Gravity::Southwest,
+            GravityDto::West => Gravity::West,
+            GravityDto::Northwest => Gravity::Northwest,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum BlendModeDto {
+    Over,
+    Clear,
+    Source,
+    In,
+    Out,
+    Atop,
+    Dest,
+    DestOver,
+    DestIn,
+    DestOut,
+    DestAtop,
+    Xor,
+    Add,
+    Saturate,
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColourDodge,
+    ColourBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+}
+
+impl From<BlendModeDto> for BlendMode {
+    fn from(m: BlendModeDto) -> Self {
+        match m {
+            BlendModeDto::Over => BlendMode::Over,
+            BlendModeDto::Clear => BlendMode::Clear,
+            BlendModeDto::Source => BlendMode::Source,
+            BlendModeDto::In => BlendMode::In,
+            BlendModeDto::Out => BlendMode::Out,
+            BlendModeDto::Atop => BlendMode::Atop,
+            BlendModeDto::Dest => BlendMode::Dest,
+            BlendModeDto::DestOver => BlendMode::DestOver,
+            BlendModeDto::DestIn => BlendMode::DestIn,
+            BlendModeDto::DestOut => BlendMode::DestOut,
+            BlendModeDto::DestAtop => BlendMode::DestAtop,
+            BlendModeDto::Xor => BlendMode::Xor,
+            BlendModeDto::Add => BlendMode::Add,
+            BlendModeDto::Saturate => BlendMode::Saturate,
+            BlendModeDto::Multiply => BlendMode::Multiply,
+            BlendModeDto::Screen => BlendMode::Screen,
+            BlendModeDto::Overlay => BlendMode::Overlay,
+            BlendModeDto::Darken => BlendMode::Darken,
+            BlendModeDto::Lighten => BlendMode::Lighten,
+            BlendModeDto::ColourDodge => BlendMode::ColourDodge,
+            BlendModeDto::ColourBurn => BlendMode::ColourBurn,
+            BlendModeDto::HardLight => BlendMode::HardLight,
+            BlendModeDto::SoftLight => BlendMode::SoftLight,
+            BlendModeDto::Difference => BlendMode::Difference,
+            BlendModeDto::Exclusion => BlendMode::Exclusion,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct OverlayDto {
+    pub input: SharpInputDto,
+    pub gravity: Option<GravityDto>,
+    pub left: Option<i32>,
+    pub top: Option<i32>,
+    pub blend: Option<BlendModeDto>,
+    pub opacity: Option<f32>,
+}
+
+impl From<OverlayDto> for Overlay {
+    fn from(dto: OverlayDto) -> Self {
+        let mut overlay = match dto.input {
+            SharpInputDto::Bytes(bytes) => Overlay::from_bytes(bytes),
+            SharpInputDto::File(path) => Overlay::from_path(path),
+        };
+        if let Some(g) = dto.gravity {
+            overlay = overlay.gravity(g.into());
+        }
+        if let (Some(left), Some(top)) = (dto.left, dto.top) {
+            overlay = overlay.position(left, top);
+        }
+        if let Some(blend) = dto.blend {
+            overlay = overlay.blend(blend.into());
+        }
+        if let Some(opacity) = dto.opacity {
+            overlay = overlay.opacity(opacity);
+        }
+        overlay
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum SharpOpDto {
+    Resize { width: Option<u32>, height: Option<u32> },
+    Extract {
+        left: u32,
+        top: u32,
+        width: u32,
+        height: u32,
+    },
+    Rotate { angle: AngleDto },
+    RotateAngle { degrees: f64 },
+    Flip,
+    Flop,
+    AutoOrient,
+    Grayscale,
+    Blur { sigma: f64 },
+    Sharpen { sigma: f64 },
+    Negate,
+    Trim { threshold: f64 },
+    Extend {
+        top: u32,
+        right: u32,
+        bottom: u32,
+        left: u32,
+    },
+    Flatten { background: ColorDto },
+    Modulate {
+        brightness: f64,
+        saturation: f64,
+        hue: f64,
+    },
+    Composite { overlay: OverlayDto },
+}
+
+#[derive(Clone, Debug)]
+pub struct ExifEntryDto {
+    pub tag: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct PipelineSpecDto {
+    pub input: SharpInputDto,
+    pub ops: Vec<SharpOpDto>,
+    pub fit: Option<FitDto>,
+    pub background: Option<ColorDto>,
+    pub without_enlargement: bool,
+    pub format: Option<FormatDto>,
+    pub quality: Option<u8>,
+    pub animated: bool,
+    pub keep_metadata: bool,
+    pub exif: Vec<ExifEntryDto>,
+    pub limit_input_pixels: Option<u64>,
+    pub limit_input_channels: Option<u32>,
+    pub limit_output_pixels: Option<u64>,
+    pub fail_on: Option<FailOnDto>,
+    pub allow_svg: bool,
+    pub timeout_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct MetadataDto {
+    pub format: String,
+    pub width: u32,
+    pub height: u32,
+    pub channels: u32,
+    pub has_alpha: bool,
+    pub orientation: Option<u8>,
+    pub pages: u32,
+}
+
+impl From<Metadata> for MetadataDto {
+    fn from(m: Metadata) -> Self {
+        Self {
+            format: m.format,
+            width: m.width,
+            height: m.height,
+            channels: m.channels,
+            has_alpha: m.has_alpha,
+            orientation: m.orientation,
+            pages: m.pages,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum SharpErrorDto {
+    InvalidArgument { message: String },
+    UnsupportedInput { format: String },
+    Vips { operation: String, message: String },
+    InputDimensionsTooLarge { width: u32, height: u32, limit: u32 },
+    TooManyChannels { channels: u32, limit: u32 },
+    OutputTooLarge { pixels: u64, limit: u64 },
+    InputTooLarge { pixels: u64, limit: u64 },
+    Io { path: String, message: String },
+    Cancelled,
+    TimedOut,
+    Unknown { message: String },
+}
+
+impl From<SharpError> for SharpErrorDto {
+    fn from(err: SharpError) -> Self {
+        match err {
+            SharpError::InvalidArgument(message) => SharpErrorDto::InvalidArgument { message },
+            SharpError::UnsupportedInput { format } => SharpErrorDto::UnsupportedInput { format },
+            SharpError::Vips { operation, message } => SharpErrorDto::Vips {
+                operation: operation.to_string(),
+                message,
+            },
+            SharpError::InputDimensionsTooLarge {
+                width,
+                height,
+                limit,
+            } => SharpErrorDto::InputDimensionsTooLarge {
+                width,
+                height,
+                limit,
+            },
+            SharpError::TooManyChannels { channels, limit } => {
+                SharpErrorDto::TooManyChannels { channels, limit }
+            }
+            SharpError::OutputTooLarge { pixels, limit } => {
+                SharpErrorDto::OutputTooLarge { pixels, limit }
+            }
+            SharpError::InputTooLarge { pixels, limit } => {
+                SharpErrorDto::InputTooLarge { pixels, limit }
+            }
+            SharpError::Io { path, source } => SharpErrorDto::Io {
+                path: path.display().to_string(),
+                message: source.to_string(),
+            },
+            SharpError::Cancelled => SharpErrorDto::Cancelled,
+            SharpError::TimedOut => SharpErrorDto::TimedOut,
+            other => SharpErrorDto::Unknown {
+                message: other.to_string(),
+            },
+        }
+    }
+}
+
+fn build_sharp(spec: PipelineSpecDto) -> Result<Sharp, SharpErrorDto> {
+    let mut sharp = match spec.input {
+        SharpInputDto::Bytes(bytes) => Sharp::from_bytes(bytes),
+        SharpInputDto::File(path) => Sharp::from_path(path),
+    };
+
+    for op in spec.ops {
+        sharp = match op {
+            SharpOpDto::Resize { width, height } => match (width, height) {
+                (Some(w), Some(h)) => sharp.resize(w, h),
+                (Some(w), None) => sharp.resize_width(w),
+                (None, Some(h)) => sharp.resize_height(h),
+                (None, None) => {
+                    return Err(SharpErrorDto::InvalidArgument {
+                        message: "resize requires at least one of width or height".to_string(),
+                    });
+                }
+            },
+            SharpOpDto::Extract {
+                left,
+                top,
+                width,
+                height,
+            } => sharp.extract(left, top, width, height),
+            SharpOpDto::Rotate { angle } => sharp.rotate(angle.into()),
+            SharpOpDto::RotateAngle { degrees } => sharp.rotate_angle(degrees),
+            SharpOpDto::Flip => sharp.flip(),
+            SharpOpDto::Flop => sharp.flop(),
+            SharpOpDto::AutoOrient => sharp.auto_orient(),
+            SharpOpDto::Grayscale => sharp.grayscale(),
+            SharpOpDto::Blur { sigma } => sharp.blur(sigma),
+            SharpOpDto::Sharpen { sigma } => sharp.sharpen(sigma),
+            SharpOpDto::Negate => sharp.negate(),
+            SharpOpDto::Trim { threshold } => sharp.trim(threshold),
+            SharpOpDto::Extend {
+                top,
+                right,
+                bottom,
+                left,
+            } => sharp.extend(top, right, bottom, left),
+            SharpOpDto::Flatten { background } => sharp.flatten(background.into()),
+            SharpOpDto::Modulate {
+                brightness,
+                saturation,
+                hue,
+            } => sharp.modulate(brightness, saturation, hue),
+            SharpOpDto::Composite { overlay } => sharp.composite(overlay.into()),
+        };
+    }
+
+    if let Some(fit) = spec.fit {
+        sharp = sharp.fit(fit.into());
+    }
+    if let Some(bg) = spec.background {
+        sharp = sharp.background(bg.into());
+    }
+    if spec.without_enlargement {
+        sharp = sharp.without_enlargement();
+    }
+    if let Some(format) = spec.format {
+        sharp = sharp.format(format.into());
+    }
+    if let Some(quality) = spec.quality {
+        sharp = sharp.quality(quality);
+    }
+    if spec.animated {
+        sharp = sharp.animated();
+    }
+    if spec.keep_metadata {
+        sharp = sharp.keep_metadata();
+    }
+    for entry in spec.exif {
+        sharp = sharp.with_exif(entry.tag, entry.value);
+    }
+    if let Some(pixels) = spec.limit_input_pixels {
+        sharp = sharp.limit_input_pixels(pixels);
+    }
+    if let Some(channels) = spec.limit_input_channels {
+        sharp = sharp.limit_input_channels(channels);
+    }
+    if let Some(pixels) = spec.limit_output_pixels {
+        sharp = sharp.limit_output_pixels(pixels);
+    }
+    if let Some(fail_on) = spec.fail_on {
+        sharp = sharp.fail_on(fail_on.into());
+    }
+    if spec.allow_svg {
+        sharp = sharp.allow_svg();
+    }
+    if let Some(ms) = spec.timeout_ms {
+        sharp = sharp.timeout(Duration::from_millis(ms));
+    }
+
+    Ok(sharp)
+}
+
+async fn run_cancellable<T, F>(task_id: Option<u64>, fut: F) -> Result<T, SharpErrorDto>
+where
+    T: Send + 'static,
+    F: std::future::Future<Output = sharp_rs::Result<T>> + Send + 'static,
+{
+    let Some(id) = task_id else {
+        return fut.await.map_err(SharpErrorDto::from);
+    };
+
+    // Check if cancel_task() arrived before this Tokio task started.
+    if let Ok(mut map) = ACTIVE_TASKS.lock() {
+        if matches!(map.get(&id), Some(TaskState::CancelledBeforeStart(_))) {
+            map.remove(&id);
+            return Err(SharpErrorDto::Cancelled);
+        }
+    }
+
+    let handle = tokio::spawn(fut);
+    let abort_handle = handle.abort_handle();
+    if let Ok(mut map) = ACTIVE_TASKS.lock() {
+        if matches!(map.get(&id), Some(TaskState::CancelledBeforeStart(_))) {
+            map.remove(&id);
+            abort_handle.abort();
+            return Err(SharpErrorDto::Cancelled);
+        }
+        map.insert(id, TaskState::Running(abort_handle));
+    }
+    let _guard = TaskGuard { task_id: id };
+
+    match handle.await {
+        Ok(res) => res.map_err(SharpErrorDto::from),
+        Err(join_err) if join_err.is_cancelled() => Err(SharpErrorDto::Cancelled),
+        Err(join_err) => Err(SharpErrorDto::Unknown {
+            message: join_err.to_string(),
+        }),
+    }
+}
+
+#[frb(sync)]
+pub fn set_max_pipelines(max_pipelines: u32) {
+    sharp_rs::set_max_pipelines(max_pipelines as usize);
+}
+
+#[frb(sync)]
+pub fn set_concurrency(concurrency: u32) {
+    let _ = sharp_rs::set_concurrency(concurrency as usize);
+}
+
+#[frb(sync)]
+pub fn cancel_task(task_id: u64) -> bool {
+    if let Ok(mut map) = ACTIVE_TASKS.lock() {
+        match map.remove(&task_id) {
+            Some(TaskState::Running(handle)) => {
+                handle.abort();
+                return true;
+            }
+            Some(TaskState::CancelledBeforeStart(at)) => {
+                map.insert(task_id, TaskState::CancelledBeforeStart(at));
+                return true;
+            }
+            None => {
+                prune_stale_cancellations(&mut map);
+                map.insert(task_id, TaskState::CancelledBeforeStart(Instant::now()));
+                return false;
+            }
+        }
+    }
+    false
+}
+
+pub async fn execute_to_bytes(
+    spec: PipelineSpecDto,
+    task_id: Option<u64>,
+) -> Result<Vec<u8>, SharpErrorDto> {
+    let sharp = build_sharp(spec)?;
+    run_cancellable(task_id, async move { sharp.to_vec_async().await }).await
+}
+
+pub async fn execute_to_file(
+    spec: PipelineSpecDto,
+    output_path: String,
+    task_id: Option<u64>,
+) -> Result<(), SharpErrorDto> {
+    let sharp = build_sharp(spec)?;
+    run_cancellable(
+        task_id,
+        async move { sharp.to_file_async(output_path).await },
+    )
+    .await
+}
+
+pub async fn execute_metadata(
+    spec: PipelineSpecDto,
+    task_id: Option<u64>,
+) -> Result<MetadataDto, SharpErrorDto> {
+    let sharp = build_sharp(spec)?;
+    let meta = run_cancellable(task_id, async move { sharp.metadata_async().await }).await?;
+    Ok(meta.into())
+}
