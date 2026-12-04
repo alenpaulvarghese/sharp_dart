@@ -1,0 +1,27 @@
+name: sharp_dart
+description: High-performance image processing for Dart powered by sharp-rs and libvips, with a fluent sharp-style API.
+version: 0.1.0
+repository: https://github.com/alenpaulvarghese/flutter_sharp
+issue_tracker: https://github.com/alenpaulvarghese/flutter_sharp/issues
+topics:
+  - image
+  - image-processing
+  - libvips
+  - sharp
+  - rust
+
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter_rust_bridge: ^2.13.0
+  freezed_annotation: ^3.0.0
+  meta: ^1.16.0
+
+dev_dependencies:
+  build_runner: ^2.4.15
+  freezed: ^3.0.0
+  lints: ^6.0.0
+  test: ^1.26.0

@@ -1,0 +1,106 @@
+import 'dart:io';
+
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
+import 'rust/frb_generated.dart';
+
+const String _libStem = 'flutter_sharp_bridge';
+
+String _platformLibraryName() {
+  if (Platform.isMacOS || Platform.isIOS) {
+    return 'lib$_libStem.dylib';
+  }
+  if (Platform.isWindows) {
+    return '$_libStem.dll';
+  }
+  return 'lib$_libStem.so';
+}
+
+/// Resolves the native `flutter_sharp_bridge` shared library.
+///
+/// Search order:
+/// 1. Explicit [libraryPath] passed to `Sharp.initialize(libraryPath: ...)`.
+/// 2. `SHARP_LIB_PATH` environment variable.
+/// 3. Standard OS/bundle loader (`ExternalLibrary.open(libName)`), which finds
+///    libraries bundled in macOS `Frameworks/`, Linux `lib/`, or next to the
+///    Windows `.exe`.
+/// 4. Local Cargo build output (`rust/target/release` or `rust/target/debug`)
+///    when running from a source checkout (e.g. `dart test`).
+@internal
+ExternalLibrary loadSharpExternalLibrary({String? libraryPath}) {
+  final fileName = _platformLibraryName();
+
+  if (libraryPath != null && libraryPath.isNotEmpty) {
+    return ExternalLibrary.open(libraryPath);
+  }
+
+  final envPath = Platform.environment['SHARP_LIB_PATH'];
+  if (envPath != null && envPath.isNotEmpty) {
+    return ExternalLibrary.open(envPath);
+  }
+
+  // Try standard dynamic linker resolution first (works in bundled Flutter
+  // apps where the dylib lives in Frameworks/ or lib/).
+  try {
+    return ExternalLibrary.open(fileName);
+  } catch (_) {
+    // Fall through to local workspace discovery for development & `dart test`.
+  }
+
+  // Check next to the running executable and inside macOS app bundle
+  // Frameworks/ directories (including CocoaPods plugin frameworks).
+  final exeDir = File(Platform.resolvedExecutable).parent;
+  final sep = Platform.pathSeparator;
+  final bundleCandidates = <String>[
+    '${exeDir.path}$sep$fileName',
+    if (Platform.isMacOS) ...[
+      '${exeDir.parent.path}${sep}Frameworks${sep}flutter_sharp.framework${sep}Frameworks$sep$fileName',
+      '${exeDir.parent.path}${sep}Frameworks$sep$fileName',
+    ],
+    if (Platform.isLinux) '${exeDir.path}${sep}lib$sep$fileName',
+  ];
+  for (final candidatePath in bundleCandidates) {
+    if (File(candidatePath).existsSync()) {
+      return ExternalLibrary.open(candidatePath);
+    }
+  }
+
+  // Walk up from current working directory looking for rust/target/{release,debug}.
+  var dir = Directory.current.absolute;
+  for (var depth = 0; depth < 6; depth++) {
+    for (final profile in const ['release', 'debug']) {
+      final candidate = File(
+        '${dir.path}${Platform.pathSeparator}rust'
+        '${Platform.pathSeparator}target'
+        '${Platform.pathSeparator}$profile'
+        '${Platform.pathSeparator}$fileName',
+      );
+      if (candidate.existsSync()) {
+        return ExternalLibrary.open(candidate.path);
+      }
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) break;
+    dir = parent;
+  }
+
+  // Fall back to default open so the OS reports the native linker error.
+  return ExternalLibrary.open(fileName);
+}
+
+Future<void>? _initFuture;
+
+/// Ensures the FRB runtime and native `flutter_sharp_bridge` library are
+/// initialized. Idempotent and safe to call multiple times.
+@internal
+Future<void> ensureInitialized({String? libraryPath}) {
+  if (RustLib.instance.initialized) {
+    return Future<void>.value();
+  }
+  return _initFuture ??= RustLib.init(
+    externalLibrary: loadSharpExternalLibrary(libraryPath: libraryPath),
+  ).catchError((Object error, StackTrace stackTrace) {
+    _initFuture = null;
+    Error.throwWithStackTrace(error, stackTrace);
+  });
+}
