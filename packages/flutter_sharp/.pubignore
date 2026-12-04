@@ -1,0 +1,6 @@
+build/
+example/build/
+example/.dart_tool/
+example/macos/Pods/
+example/macos/Podfile.lock
+example/macos/Flutter/ephemeral/

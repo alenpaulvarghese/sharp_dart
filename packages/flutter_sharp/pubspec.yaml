@@ -1,0 +1,37 @@
+name: flutter_sharp
+description: High-performance cross-platform Flutter image processing powered by sharp-rs and libvips, with a fluent sharp-style API.
+version: 0.1.0
+repository: https://github.com/alenpaulvarghese/flutter_sharp
+issue_tracker: https://github.com/alenpaulvarghese/flutter_sharp/issues
+topics:
+  - image
+  - image-processing
+  - libvips
+  - sharp
+  - flutter
+
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sharp_dart: ^0.1.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      macos:
+        ffiPlugin: true
+      linux:
+        ffiPlugin: true
+      windows:
+        ffiPlugin: true

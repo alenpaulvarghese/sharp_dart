@@ -1,0 +1,6 @@
+## 0.1.0
+
+* Initial release of `flutter_sharp` re-exporting `sharp_dart`.
+* Added Flutter adapters: `SharpImageProvider` (with automatic `SharpCancelToken` cancellation) and `SharpColor` ↔ `ui.Color` extensions.
+* Added macOS, Linux, and Windows desktop FFI plugin build configurations bundling both `flutter_sharp_bridge` and `libvips`.
+* Added interactive macOS desktop example app.
