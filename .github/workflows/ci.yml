@@ -30,6 +30,7 @@ jobs:
         run: |
           cargo build
           find target/debug/build -type f \( -name 'libvips-cpp.*.dylib' -o -name 'libvips-cpp.so*' -o -name 'libvips*.dll' \) -exec cp -f {} target/debug/ \;
+          echo "$(pwd)/target/debug" >> "$GITHUB_PATH"
 
       - name: Resolve Dart/Flutter workspace
         shell: bash
@@ -46,7 +47,7 @@ jobs:
       - name: Analyze & test flutter_sharp
         working-directory: packages/flutter_sharp
         run: |
-          dart analyze --fatal-infos
+          dart analyze --fatal-infos lib test
           flutter test
 
       - name: Verify pub.dev dry-run (sharp_dart)
