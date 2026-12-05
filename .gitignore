@@ -32,3 +32,6 @@ build/
 .idea/
 .vscode/
 *.iml
+
+# Local-only notes
+TODO.md
