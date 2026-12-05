@@ -6,7 +6,7 @@ Pod::Spec.new do |s|
     High-performance cross-platform Flutter image processing powered by sharp-rs and libvips,
     exposing a sharp-style fluent API via flutter_rust_bridge.
   DESC
-  s.homepage         = 'https://github.com/alenpaulvarghese/flutter_sharp'
+  s.homepage         = 'https://github.com/alenpaulvarghese/sharp_dart'
   s.license          = { :file => '../../../LICENSE' }
   s.author           = { 'Alen Paul Varghese' => 'alenpaulvarghese@users.noreply.github.com' }
 

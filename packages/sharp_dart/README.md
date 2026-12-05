@@ -1,6 +1,6 @@
 # sharp_dart
 
-High-performance image processing for Dart powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), with a fluent `sharp`-style API.
+High-performance image processing for Dart powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), with a fluent API inspired by and modelled on Node's original [`sharp`](https://github.com/lovell/sharp).
 
 Zero dependency on `package:flutter` — works in Dart CLI tools, server frameworks (Dart Frog, Serverpod), and `dart test`. For Flutter apps, see [`flutter_sharp`](https://pub.dev/packages/flutter_sharp).
 

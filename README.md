@@ -1,6 +1,6 @@
-# flutter_sharp
+# sharp_dart
 
-High-performance cross-platform image processing for Flutter and Dart, powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), exposing a fluent `sharp`-style API via [`flutter_rust_bridge`](https://cjycode.com/flutter_rust_bridge/).
+High-performance cross-platform image processing for Dart and Flutter, powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), with a fluent API inspired by and modelled on Node's original [`sharp`](https://github.com/lovell/sharp) via [`flutter_rust_bridge`](https://cjycode.com/flutter_rust_bridge/).
 
 ```dart
 import 'package:flutter_sharp/flutter_sharp.dart';

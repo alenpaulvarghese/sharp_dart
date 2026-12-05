@@ -1,6 +1,6 @@
 # flutter_sharp
 
-High-performance cross-platform Flutter image processing powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), exposing a fluent `sharp`-style API via `flutter_rust_bridge`.
+High-performance cross-platform Flutter image processing powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), exposing a fluent API inspired by and modelled on Node's original [`sharp`](https://github.com/lovell/sharp) via `flutter_rust_bridge`.
 
 ## Quickstart
 
