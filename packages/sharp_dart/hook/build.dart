@@ -10,15 +10,15 @@ const String _repoSlug = 'alenpaulvarghese/sharp_dart';
 /// Checksum-pinned prebuilt archives published on GitHub Releases (`v0.1.0`).
 const Map<String, String> _v010Checksums = <String, String>{
   'flutter_sharp-android.tar.gz':
-      '246a12d25dae718af205c366c5be992893fb55b627f29a0c2cf4d325fbd8cd29',
+      '85b82c0b610394813c10df27c66db8cb5980c4cbc439d0d33094bf3f1f2f685b',
   'flutter_sharp-linux-x64.tar.gz':
-      'afbde02e2a983939042b5ecd4560d24627f8b293f65badfd2e40dd9f0b59bdb6',
+      '3329ba1b4867063d2871ee117b7a483afe6859cd59b88bc9ef5db39f58809d37',
   'flutter_sharp-macos-arm64.tar.gz':
-      '962fcdfa22441c1d342c288e11bebae8bc4bf885a6f678b522aaaaa166f2204c',
+      '2a54fbe35e49cef6c3f661d82649ca1808f2ce91bd12cdd808ef61b43d192907',
   'flutter_sharp-macos-x64.tar.gz':
-      'b2489cdad451d363bf2acae598e2f3465969d724865b9886c155525bde99fd24',
+      '6d3f4a625ad930c69e228b10ba7a27b4a5079474fb518f5ec6c18338a4b76089',
   'flutter_sharp-windows-x64.zip':
-      'cd5b7cd0b8f68ebfd09022bd5e64ea4aab8a327b764e7d74975d11f3fa77368d',
+      'be5e6128657b5c46fbf1b8b8b8ca84383ec27e721d110ce24fa29c0defaa9079',
 };
 
 void main(List<String> args) async {
