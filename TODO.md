@@ -64,8 +64,10 @@ Tracks the end-to-end buildout of `flutter_sharp` based on [PRD.md](PRD.md).
 
 ## Milestone 3: Mobile Support (Android & iOS)
 
-- [ ] Build/obtain cross-compiled `libvips` binaries for Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and validate linking via `LIBVIPS_DIR` (or upstream into `sharp-rs-sys`)
-- [ ] Build/obtain dynamic `libvips.xcframework` for iOS (`arm64` device + `arm64`/`x64` simulator) — **must remain dynamically linked for LGPL-3.0 compliance**
-- [ ] Verify Xcode codesigning, `@rpath` / `LC_ID_DYLIB` install names, and App Store / TestFlight archive validation on iOS
-- [ ] Configure conservative mobile defaults for `maxPipelines` (e.g., `2`) to prevent mobile OOM kills
-- [ ] Add Android emulator & iOS simulator integration tests to CI
+- [x] Add Android FFI plugin build configuration (`packages/flutter_sharp/android/build.gradle`, `build_rust_android.sh`, `AndroidManifest.xml`) and Rust `android` SONAME/rpath flags
+- [x] Add iOS FFI plugin build configuration (`packages/flutter_sharp/ios/flutter_sharp.podspec`, `build_rust_ios.sh`, `Classes/flutter_sharp.c`) bundling dynamically linked `libvips` for LGPL-3.0 compliance
+- [x] Configure conservative mobile defaults for `maxPipelines` (`2` on Android/iOS unless overridden) and mobile bundle library lookup paths in `loader.dart`
+- [x] Verify Rust bridge cross-compilation (`cargo check`) for `aarch64-apple-ios` and `aarch64-apple-ios-sim`
+- [x] Document Android/iOS `libvips` staging layout in `scripts/README.md`
+- [ ] Stage/cross-compile real `libvips` shared libraries for Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and dynamic `libvips.xcframework` for iOS
+- [ ] Run end-to-end Android emulator (requires full NDK install) and iOS simulator integration tests + TestFlight/App Store codesign check

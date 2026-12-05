@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'rust/api.dart' as ffi;
 import 'rust/frb_generated.dart';
 
 const String _libStem = 'flutter_sharp_bridge';
@@ -53,10 +54,12 @@ ExternalLibrary loadSharpExternalLibrary({String? libraryPath}) {
   final sep = Platform.pathSeparator;
   final bundleCandidates = <String>[
     '${exeDir.path}$sep$fileName',
-    if (Platform.isMacOS) ...[
+    if (Platform.isMacOS || Platform.isIOS) ...[
       '${exeDir.parent.path}${sep}Frameworks${sep}flutter_sharp.framework${sep}Frameworks$sep$fileName',
       '${exeDir.parent.path}${sep}Frameworks$sep$fileName',
     ],
+    if (Platform.isIOS)
+      '${exeDir.path}${sep}Frameworks${sep}flutter_sharp.framework${sep}Frameworks$sep$fileName',
     if (Platform.isLinux) '${exeDir.path}${sep}lib$sep$fileName',
   ];
   for (final candidatePath in bundleCandidates) {
@@ -89,17 +92,31 @@ ExternalLibrary loadSharpExternalLibrary({String? libraryPath}) {
 }
 
 Future<void>? _initFuture;
+bool _userConfiguredMaxPipelines = false;
+
+/// Marks that the caller explicitly configured `maxPipelines`, preventing the
+/// automatic mobile default from overriding it.
+void markUserConfiguredMaxPipelines() {
+  _userConfiguredMaxPipelines = true;
+}
 
 /// Ensures the FRB runtime and native `flutter_sharp_bridge` library are
 /// initialized. Idempotent and safe to call multiple times.
-@internal
+///
+/// On Android and iOS, automatically sets a conservative default of
+/// `maxPipelines = 2` to prevent mobile OOM kills unless overridden via
+/// `Sharp.configure`.
 Future<void> ensureInitialized({String? libraryPath}) {
   if (RustLib.instance.initialized) {
     return Future<void>.value();
   }
   return _initFuture ??= RustLib.init(
     externalLibrary: loadSharpExternalLibrary(libraryPath: libraryPath),
-  ).catchError((Object error, StackTrace stackTrace) {
+  ).then((_) {
+    if ((Platform.isAndroid || Platform.isIOS) && !_userConfiguredMaxPipelines) {
+      ffi.setMaxPipelines(maxPipelines: 2);
+    }
+  }).catchError((Object error, StackTrace stackTrace) {
     _initFuture = null;
     Error.throwWithStackTrace(error, stackTrace);
   });

@@ -1,0 +1,60 @@
+group = "dev.sharp_dart.flutter_sharp"
+version = "0.1.0"
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.7.0")
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: "com.android.library"
+
+def rustJniLibsDir = file("${layout.buildDirectory.get().asFile}/rustJniLibs")
+
+android {
+    namespace = "dev.sharp_dart.flutter_sharp"
+    compileSdk = 35
+    ndkVersion = "25.1.8937393"
+
+    defaultConfig {
+        minSdk = 24
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs += [rustJniLibsDir]
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+tasks.register("buildRustAndroid", Exec) {
+    workingDir = projectDir
+    environment("RUST_JNI_LIBS_DIR", rustJniLibsDir.absolutePath)
+    environment("ANDROID_NDK_HOME", android.ndkDirectory.absolutePath)
+    if (gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }) {
+        environment("CARGO_PROFILE", "release")
+    } else {
+        environment("CARGO_PROFILE", "debug")
+    }
+    commandLine("bash", "${projectDir}/build_rust_android.sh")
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("buildRustAndroid")
+}

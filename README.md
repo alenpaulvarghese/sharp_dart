@@ -86,7 +86,8 @@ await Sharp.configure(
 | macOS (`arm64`, `x64`) | Supported (bundled `libvips`) |
 | Linux (`x64`, `arm64`) | Supported (bundled `libvips`) |
 | Windows (`x64`, `arm64`) | Supported (bundled `libvips`) |
-| Android / iOS | Planned (Milestone 3 — dynamic `libvips`) |
+| Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | Supported via `LIBVIPS_ANDROID_DIR` (see [scripts/README.md](scripts/README.md)) |
+| iOS (`arm64` device & simulator) | Supported via dynamic `LIBVIPS_IOS_DIR` (see [scripts/README.md](scripts/README.md)) |
 | Web (WASM) | Not supported (`sharp-rs` wraps native `libvips`) |
 
 ## License

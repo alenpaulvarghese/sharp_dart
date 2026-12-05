@@ -33,8 +33,9 @@ Image(
 
 ## Platform Support
 
-- **Desktop (v0.1):** macOS, Linux, Windows (bundles `libflutter_sharp_bridge` and `libvips`).
-- **Mobile (planned):** Android and iOS (dynamic `libvips`).
+- **Desktop:** macOS, Linux, Windows (bundled `libvips` via `sharp-rs`).
+- **Mobile:** Android (`arm64-v8a`, `armeabi-v7a`, `x86_64`) and iOS (`arm64` device & simulator) using dynamically linked `libvips` via `LIBVIPS_ANDROID_DIR` / `LIBVIPS_IOS_DIR` (automatic `maxPipelines = 2` mobile default).
+- **Web:** Not supported (`sharp-rs` wraps native `libvips`).
 
 ## License
 

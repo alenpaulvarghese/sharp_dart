@@ -147,6 +147,7 @@ final class Sharp {
           'maxPipelines must be between 1 and 4294967295',
         );
       }
+      markUserConfiguredMaxPipelines();
       ffi.setMaxPipelines(maxPipelines: maxPipelines);
     }
     if (concurrency != null) {

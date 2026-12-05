@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+RUST_DIR="$REPO_ROOT/rust"
+
+PROFILE="${CARGO_PROFILE:-release}"
+if [[ "$PROFILE" == "debug" ]]; then
+  CARGO_FLAGS=()
+else
+  CARGO_FLAGS=(--release)
+fi
+
+JNI_LIBS_DIR="${RUST_JNI_LIBS_DIR:-$SCRIPT_DIR/build/rustJniLibs}"
+ABIS="${SHARP_ANDROID_ABIS:-arm64-v8a}"
+API_LEVEL="${SHARP_ANDROID_API:-24}"
+
+# Locate Android NDK toolchain
+NDK_DIR="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+if [[ -z "$NDK_DIR" ]]; then
+  NDK_DIR="$(ls -d "$HOME/Library/Android/sdk/ndk/"* 2>/dev/null | sort -V | tail -n 1 || true)"
+fi
+if [[ -z "$NDK_DIR" || ! -d "$NDK_DIR" ]]; then
+  echo "error: ANDROID_NDK_HOME not found. Install the Android NDK or set ANDROID_NDK_HOME." >&2
+  exit 1
+fi
+
+HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+case "$HOST_OS" in
+  darwin) HOST_TAG="darwin-x86_64" ;;
+  linux)  HOST_TAG="linux-x86_64" ;;
+  *)      echo "error: unsupported host OS for Android NDK build: $HOST_OS" >&2; exit 1 ;;
+esac
+
+TOOLCHAIN_BIN="$NDK_DIR/toolchains/llvm/prebuilt/$HOST_TAG/bin"
+LIBVIPS_ROOT="${LIBVIPS_ANDROID_DIR:-$REPO_ROOT/third_party/libvips/android}"
+
+for ABI in $ABIS; do
+  case "$ABI" in
+    arm64-v8a)
+      TARGET="aarch64-linux-android"
+      CARGO_ENV_TRIPLE="AARCH64_LINUX_ANDROID"
+      CLANG_PREFIX="aarch64-linux-android${API_LEVEL}"
+      SYSROOT_TRIPLE="aarch64-linux-android"
+      ;;
+    armeabi-v7a)
+      TARGET="armv7-linux-androideabi"
+      CARGO_ENV_TRIPLE="ARMV7_LINUX_ANDROIDEABI"
+      CLANG_PREFIX="armv7a-linux-androideabi${API_LEVEL}"
+      SYSROOT_TRIPLE="arm-linux-androideabi"
+      ;;
+    x86_64)
+      TARGET="x86_64-linux-android"
+      CARGO_ENV_TRIPLE="X86_64_LINUX_ANDROID"
+      CLANG_PREFIX="x86_64-linux-android${API_LEVEL}"
+      SYSROOT_TRIPLE="x86_64-linux-android"
+      ;;
+    *)
+      echo "error: unsupported Android ABI: $ABI" >&2
+      exit 1
+      ;;
+  esac
+
+  ABI_LIBVIPS="${LIBVIPS_DIR:-$LIBVIPS_ROOT/$ABI}"
+  if [[ ! -d "$ABI_LIBVIPS" ]]; then
+    echo "error: prebuilt Android libvips for $ABI not found at $ABI_LIBVIPS." >&2
+    echo "       Set LIBVIPS_ANDROID_DIR (containing $ABI/libvips*.so) or run scripts/build_libvips_android.sh." >&2
+    exit 1
+  fi
+
+  LINKER="$TOOLCHAIN_BIN/${CLANG_PREFIX}-clang"
+  AR="$TOOLCHAIN_BIN/llvm-ar"
+
+  env \
+    "LIBVIPS_DIR=$ABI_LIBVIPS" \
+    "CARGO_TARGET_${CARGO_ENV_TRIPLE}_LINKER=$LINKER" \
+    "CC_${TARGET//-/_}=$LINKER" \
+    "AR_${TARGET//-/_}=$AR" \
+    cargo build --manifest-path "$RUST_DIR/Cargo.toml" --target "$TARGET" ${CARGO_FLAGS[@]+"${CARGO_FLAGS[@]}"}
+
+  OUT_DIR="$JNI_LIBS_DIR/$ABI"
+  mkdir -p "$OUT_DIR"
+  cp -f "$RUST_DIR/target/$TARGET/$PROFILE/libflutter_sharp_bridge.so" "$OUT_DIR/"
+
+  for lib in "$ABI_LIBVIPS"/lib/*.so* "$ABI_LIBVIPS"/*.so*; do
+    if [[ -f "$lib" ]]; then
+      cp -f "$lib" "$OUT_DIR/"
+    fi
+  done
+
+  CPP_SHARED="$NDK_DIR/toolchains/llvm/prebuilt/$HOST_TAG/sysroot/usr/lib/$SYSROOT_TRIPLE/libc++_shared.so"
+  if [[ -f "$CPP_SHARED" ]]; then
+    cp -f "$CPP_SHARED" "$OUT_DIR/"
+  fi
+done

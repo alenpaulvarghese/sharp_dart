@@ -13,8 +13,9 @@ fn main() {
                 "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libflutter_sharp_bridge.dylib"
             );
         }
-        "linux" => {
+        "linux" | "android" => {
             println!("cargo:rustc-cdylib-link-arg=-Wl,-rpath,$ORIGIN");
+            println!("cargo:rustc-cdylib-link-arg=-Wl,-soname,libflutter_sharp_bridge.so");
         }
         _ => {}
     }

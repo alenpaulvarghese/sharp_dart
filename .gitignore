@@ -24,6 +24,9 @@ build/
 **/linux/flutter/ephemeral/
 **/windows/flutter/ephemeral/
 
+# Staged mobile libvips binaries
+/third_party/libvips/
+
 # IDE & OS
 .DS_Store
 .idea/
