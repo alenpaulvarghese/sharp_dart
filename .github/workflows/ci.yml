@@ -15,7 +15,9 @@ jobs:
         os: [macos-latest, ubuntu-latest, windows-latest]
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 compatible)
+        shell: bash
+        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -29,7 +31,10 @@ jobs:
         run: cargo build
 
       - name: Resolve Dart/Flutter workspace
-        run: flutter pub get
+        shell: bash
+        run: |
+          flutter pub get
+          (cd packages/flutter_sharp/example && flutter pub get)
 
       - name: Analyze & test sharp_dart (unit, fuzz, memory leak)
         working-directory: packages/sharp_dart
@@ -51,7 +56,9 @@ jobs:
     name: iOS Rust Cross-Check
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 compatible)
+        shell: bash
+        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -69,7 +76,9 @@ jobs:
     name: Android Rust Cross-Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 compatible)
+        shell: bash
+        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - uses: dtolnay/rust-toolchain@stable
         with:

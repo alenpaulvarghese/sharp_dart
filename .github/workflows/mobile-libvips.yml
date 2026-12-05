@@ -24,7 +24,9 @@ jobs:
             target: x86_64-linux-android
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 compatible)
+        shell: bash
+        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -49,7 +51,9 @@ jobs:
             target: aarch64-apple-ios-sim
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (SHA-256 compatible)
+        shell: bash
+        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
       - uses: dtolnay/rust-toolchain@stable
         with:
