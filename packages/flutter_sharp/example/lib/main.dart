@@ -2,8 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_sharp/flutter_sharp.dart';
+import 'package:image_picker/image_picker.dart';
 
-/// Self-contained 4x4 RGB PNG fixture used as a crisp base pattern.
+/// Self-contained 4x4 RGB PNG fixture used before a photo is picked.
 final Uint8List _demoPng = Uint8List.fromList(const [
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4,
   0, 0, 0, 4, 8, 2, 0, 0, 0, 38, 147, 9, 41, 0, 0, 0, 16, 73, 68, 65, 84,
@@ -37,8 +38,12 @@ class _DemoHomePage extends StatefulWidget {
 }
 
 class _DemoHomePageState extends State<_DemoHomePage> {
-  int _size = 256;
-  double _blur = 1.5;
+  final ImagePicker _picker = ImagePicker();
+
+  String? _pickedPath;
+  ImageMetadata? _inputMetadata;
+  int _size = 512;
+  double _blur = 0;
   double _sharpen = 0;
   double _rotation = 0;
   int _quality = 80;
@@ -50,6 +55,7 @@ class _DemoHomePageState extends State<_DemoHomePage> {
   ImageMetadata? _metadata;
   Uint8List? _outputBytes;
   int? _elapsedMs;
+  bool _processing = false;
   String? _error;
   SharpCancelToken? _activeToken;
 
@@ -65,11 +71,35 @@ class _DemoHomePageState extends State<_DemoHomePage> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery);
+      if (file == null) return;
+      final inputMeta = await Sharp.fromFile(file.path).metadata();
+      if (!mounted) return;
+      setState(() {
+        _pickedPath = file.path;
+        _inputMetadata = inputMeta;
+        _error = null;
+      });
+      await _process();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = 'Failed to pick photo: $e');
+    }
+  }
+
   Sharp _buildPipeline() {
-    var pipeline = Sharp.fromBytes(_demoPng).resize(
+    var pipeline = _pickedPath != null
+        ? Sharp.fromFile(_pickedPath!).autoOrient()
+        : Sharp.fromBytes(_demoPng);
+
+    pipeline = pipeline.resize(
       width: _size,
       height: _size,
-      fit: Fit.fill,
+      fit: _cropCenter
+          ? Fit.cover
+          : (_pickedPath != null ? Fit.inside : Fit.fill),
     );
 
     if (_cropCenter) {
@@ -111,6 +141,7 @@ class _DemoHomePageState extends State<_DemoHomePage> {
     final token = SharpCancelToken();
     _activeToken = token;
 
+    setState(() => _processing = true);
     final sw = Stopwatch()..start();
     try {
       final bytes = await _buildPipeline().toBytes(cancelToken: token);
@@ -121,13 +152,17 @@ class _DemoHomePageState extends State<_DemoHomePage> {
         _outputBytes = bytes;
         _metadata = meta;
         _elapsedMs = sw.elapsedMilliseconds;
+        _processing = false;
         _error = null;
       });
     } on SharpCancelledException {
-      // Superseded by a newer slider/toggle change.
+      // Superseded by a newer change.
     } on SharpException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message);
+      setState(() {
+        _processing = false;
+        _error = e.message;
+      });
     }
   }
 
@@ -135,10 +170,31 @@ class _DemoHomePageState extends State<_DemoHomePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('flutter_sharp — sharp-rs + libvips')),
+      appBar: AppBar(
+        title: const Text('flutter_sharp Demo'),
+        actions: [
+          if (_pickedPath != null)
+            IconButton(
+              tooltip: 'Reset to sample',
+              icon: const Icon(Icons.refresh),
+              onPressed: () {
+                setState(() {
+                  _pickedPath = null;
+                  _inputMetadata = null;
+                });
+                _process();
+              },
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _pickPhoto,
+        icon: const Icon(Icons.photo_library),
+        label: const Text('Pick Photo'),
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
           children: [
             if (_error != null)
               Card(
@@ -152,28 +208,52 @@ class _DemoHomePageState extends State<_DemoHomePage> {
                 ),
               ),
             Center(
-              child: Container(
-                width: 260,
-                height: 260,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              child: Stack(
                 alignment: Alignment.center,
-                child: _outputBytes != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.memory(
-                          _outputBytes!,
-                          width: 240,
-                          height: 240,
-                          fit: BoxFit.contain,
-                        ),
-                      )
-                    : const CircularProgressIndicator(),
+                children: [
+                  Container(
+                    width: 280,
+                    height: 280,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: _outputBytes != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.memory(
+                              _outputBytes!,
+                              width: 264,
+                              height: 264,
+                              fit: BoxFit.contain,
+                            ),
+                          )
+                        : const CircularProgressIndicator(),
+                  ),
+                  if (_processing)
+                    const Positioned(
+                      top: 10,
+                      right: 10,
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
+            if (_inputMetadata != null)
+              Center(
+                child: Text(
+                  'Source: ${_inputMetadata!.format.toUpperCase()} '
+                  '${_inputMetadata!.width} × ${_inputMetadata!.height}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: 6),
             if (_metadata != null)
               Wrap(
                 alignment: WrapAlignment.center,
@@ -182,7 +262,11 @@ class _DemoHomePageState extends State<_DemoHomePage> {
                 children: [
                   Chip(label: Text(_metadata!.format.toUpperCase())),
                   Chip(label: Text('${_metadata!.width} × ${_metadata!.height}')),
-                  Chip(label: Text('${_outputBytes?.length ?? 0} B')),
+                  Chip(
+                    label: Text(
+                      '${((_outputBytes?.length ?? 0) / 1024).toStringAsFixed(1)} KB',
+                    ),
+                  ),
                   if (_elapsedMs != null) Chip(label: Text('$_elapsedMs ms')),
                 ],
               ),
@@ -194,7 +278,6 @@ class _DemoHomePageState extends State<_DemoHomePage> {
                 ButtonSegment(value: SharpFormat.webp, label: Text('WebP')),
                 ButtonSegment(value: SharpFormat.jpeg, label: Text('JPEG')),
                 ButtonSegment(value: SharpFormat.png, label: Text('PNG')),
-                ButtonSegment(value: SharpFormat.avif, label: Text('AVIF')),
               ],
               selected: {_format},
               onSelectionChanged: (v) {
@@ -204,10 +287,10 @@ class _DemoHomePageState extends State<_DemoHomePage> {
             ),
             const SizedBox(height: 12),
             _SliderRow(
-              label: 'Size (${_size}px)',
+              label: 'Max Size (${_size}px)',
               value: _size.toDouble(),
-              min: 64,
-              max: 512,
+              min: 128,
+              max: 1024,
               divisions: 7,
               onChanged: (v) {
                 setState(() => _size = v.round());
@@ -316,7 +399,7 @@ class _SliderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      SizedBox(width: 110, child: Text(label)),
+      SizedBox(width: 124, child: Text(label)),
       Expanded(
         child: Slider(
           value: value,
