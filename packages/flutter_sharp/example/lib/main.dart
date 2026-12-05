@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_sharp/flutter_sharp.dart';
 
-/// Sample 4x4 PNG used as a self-contained demo input.
+/// Self-contained 4x4 RGB PNG fixture used as a crisp base pattern.
 final Uint8List _demoPng = Uint8List.fromList(const [
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4,
   0, 0, 0, 4, 8, 2, 0, 0, 0, 38, 147, 9, 41, 0, 0, 0, 16, 73, 68, 65, 84,
@@ -11,7 +11,7 @@ final Uint8List _demoPng = Uint8List.fromList(const [
   208, 95, 35, 158, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
 ]);
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Sharp.initialize();
   runApp(const FlutterSharpDemoApp());
@@ -23,6 +23,7 @@ class FlutterSharpDemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'flutter_sharp Demo',
+    debugShowCheckedModeBanner: false,
     theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
     home: const _DemoHomePage(),
   );
@@ -36,12 +37,21 @@ class _DemoHomePage extends StatefulWidget {
 }
 
 class _DemoHomePageState extends State<_DemoHomePage> {
+  int _size = 256;
   double _blur = 1.5;
-  bool _grayscale = false;
+  double _sharpen = 0;
   double _rotation = 0;
+  int _quality = 80;
+  bool _grayscale = false;
+  bool _negate = false;
+  bool _cropCenter = false;
+  SharpFormat _format = SharpFormat.webp;
+
   ImageMetadata? _metadata;
   Uint8List? _outputBytes;
+  int? _elapsedMs;
   String? _error;
+  SharpCancelToken? _activeToken;
 
   @override
   void initState() {
@@ -49,99 +59,273 @@ class _DemoHomePageState extends State<_DemoHomePage> {
     _process();
   }
 
+  @override
+  void dispose() {
+    _activeToken?.cancel();
+    super.dispose();
+  }
+
+  Sharp _buildPipeline() {
+    var pipeline = Sharp.fromBytes(_demoPng).resize(
+      width: _size,
+      height: _size,
+      fit: Fit.fill,
+    );
+
+    if (_cropCenter) {
+      final inset = (_size * 0.15).round();
+      final side = _size - inset * 2;
+      pipeline = pipeline.crop(left: inset, top: inset, width: side, height: side);
+    }
+
+    if (_rotation != 0) {
+      pipeline = pipeline.rotate(
+        _rotation,
+        background: Colors.white.toSharpColor(),
+      );
+    }
+    if (_blur > 0) {
+      pipeline = pipeline.blur(_blur);
+    }
+    if (_sharpen > 0) {
+      pipeline = pipeline.sharpen(_sharpen);
+    }
+    if (_grayscale) {
+      pipeline = pipeline.grayscale();
+    }
+    if (_negate) {
+      pipeline = pipeline.negate();
+    }
+
+    return switch (_format) {
+      SharpFormat.webp => pipeline.webp(quality: _quality),
+      SharpFormat.jpeg => pipeline.jpeg(quality: _quality),
+      SharpFormat.png => pipeline.png(),
+      SharpFormat.avif => pipeline.avif(quality: _quality),
+      SharpFormat.gif => pipeline.gif(),
+    };
+  }
+
   Future<void> _process() async {
+    _activeToken?.cancel();
+    final token = SharpCancelToken();
+    _activeToken = token;
+
+    final sw = Stopwatch()..start();
     try {
-      var pipeline = Sharp.fromBytes(_demoPng)
-          .resize(width: 240, height: 240, fit: Fit.fill)
-          .rotate(_rotation, background: Colors.white.toSharpColor());
-      if (_blur > 0) {
-        pipeline = pipeline.blur(_blur);
-      }
-      if (_grayscale) {
-        pipeline = pipeline.grayscale();
-      }
-      final bytes = await pipeline.webp(quality: 85).toBytes();
-      final meta = await Sharp.fromBytes(bytes).metadata();
-      if (!mounted) return;
+      final bytes = await _buildPipeline().toBytes(cancelToken: token);
+      final meta = await Sharp.fromBytes(bytes).metadata(cancelToken: token);
+      sw.stop();
+      if (!mounted || token.isCancelled) return;
       setState(() {
         _outputBytes = bytes;
         _metadata = meta;
+        _elapsedMs = sw.elapsedMilliseconds;
         _error = null;
       });
-    } catch (e) {
+    } on SharpCancelledException {
+      // Superseded by a newer slider/toggle change.
+    } on SharpException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.toString());
+      setState(() => _error = e.message);
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('flutter_sharp (sharp-rs + libvips)')),
-    body: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_error != null)
-            Text(_error!, style: const TextStyle(color: Colors.red)),
-          if (_outputBytes != null)
-            Center(
-              child: Image.memory(
-                _outputBytes!,
-                width: 240,
-                height: 240,
-                fit: BoxFit.contain,
-              ),
-            ),
-          const SizedBox(height: 16),
-          if (_metadata != null)
-            Text(
-              'Output: ${_metadata!.format.toUpperCase()} '
-              '${_metadata!.width}x${_metadata!.height} '
-              '(${_outputBytes?.length ?? 0} bytes)',
-            ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              const Text('Blur'),
-              Expanded(
-                child: Slider(
-                  value: _blur,
-                  min: 0,
-                  max: 10,
-                  onChanged: (v) {
-                    setState(() => _blur = v);
-                    _process();
-                  },
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('flutter_sharp — sharp-rs + libvips')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            if (_error != null)
+              Card(
+                color: theme.colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                  ),
                 ),
               ),
-            ],
-          ),
-          SwitchListTile(
-            title: const Text('Grayscale'),
-            value: _grayscale,
-            onChanged: (v) {
-              setState(() => _grayscale = v);
-              _process();
-            },
-          ),
-          Wrap(
-            spacing: 8,
-            children: [0.0, 45.0, 90.0, 180.0, 270.0]
-                .map(
-                  (deg) => ChoiceChip(
-                    label: Text('${deg.toInt()}°'),
-                    selected: _rotation == deg,
-                    onSelected: (_) {
-                      setState(() => _rotation = deg);
-                      _process();
-                    },
-                  ),
-                )
-                .toList(),
-          ),
-        ],
+            Center(
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: _outputBytes != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.memory(
+                          _outputBytes!,
+                          width: 240,
+                          height: 240,
+                          fit: BoxFit.contain,
+                        ),
+                      )
+                    : const CircularProgressIndicator(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_metadata != null)
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Chip(label: Text(_metadata!.format.toUpperCase())),
+                  Chip(label: Text('${_metadata!.width} × ${_metadata!.height}')),
+                  Chip(label: Text('${_outputBytes?.length ?? 0} B')),
+                  if (_elapsedMs != null) Chip(label: Text('$_elapsedMs ms')),
+                ],
+              ),
+            const Divider(height: 28),
+            Text('Output Format', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<SharpFormat>(
+              segments: const [
+                ButtonSegment(value: SharpFormat.webp, label: Text('WebP')),
+                ButtonSegment(value: SharpFormat.jpeg, label: Text('JPEG')),
+                ButtonSegment(value: SharpFormat.png, label: Text('PNG')),
+                ButtonSegment(value: SharpFormat.avif, label: Text('AVIF')),
+              ],
+              selected: {_format},
+              onSelectionChanged: (v) {
+                setState(() => _format = v.first);
+                _process();
+              },
+            ),
+            const SizedBox(height: 12),
+            _SliderRow(
+              label: 'Size (${_size}px)',
+              value: _size.toDouble(),
+              min: 64,
+              max: 512,
+              divisions: 7,
+              onChanged: (v) {
+                setState(() => _size = v.round());
+                _process();
+              },
+            ),
+            if (_format != SharpFormat.png)
+              _SliderRow(
+                label: 'Quality ($_quality)',
+                value: _quality.toDouble(),
+                min: 10,
+                max: 100,
+                divisions: 9,
+                onChanged: (v) {
+                  setState(() => _quality = v.round());
+                  _process();
+                },
+              ),
+            _SliderRow(
+              label: 'Blur (${_blur.toStringAsFixed(1)})',
+              value: _blur,
+              min: 0,
+              max: 10,
+              onChanged: (v) {
+                setState(() => _blur = v);
+                _process();
+              },
+            ),
+            _SliderRow(
+              label: 'Sharpen (${_sharpen.toStringAsFixed(1)})',
+              value: _sharpen,
+              min: 0,
+              max: 5,
+              onChanged: (v) {
+                setState(() => _sharpen = v);
+                _process();
+              },
+            ),
+            const SizedBox(height: 8),
+            Text('Rotation', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [0.0, 45.0, 90.0, 180.0, 270.0]
+                  .map(
+                    (deg) => ChoiceChip(
+                      label: Text('${deg.toInt()}°'),
+                      selected: _rotation == deg,
+                      onSelected: (_) {
+                        setState(() => _rotation = deg);
+                        _process();
+                      },
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              title: const Text('Crop center (70%)'),
+              value: _cropCenter,
+              onChanged: (v) {
+                setState(() => _cropCenter = v);
+                _process();
+              },
+            ),
+            SwitchListTile(
+              title: const Text('Grayscale'),
+              value: _grayscale,
+              onChanged: (v) {
+                setState(() => _grayscale = v);
+                _process();
+              },
+            ),
+            SwitchListTile(
+              title: const Text('Negate'),
+              value: _negate,
+              onChanged: (v) {
+                setState(() => _negate = v);
+                _process();
+              },
+            ),
+          ],
+        ),
       ),
-    ),
+    );
+  }
+}
+
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.divisions,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SizedBox(width: 110, child: Text(label)),
+      Expanded(
+        child: Slider(
+          value: value,
+          min: min,
+          max: max,
+          divisions: divisions,
+          onChanged: onChanged,
+        ),
+      ),
+    ],
   );
 }
