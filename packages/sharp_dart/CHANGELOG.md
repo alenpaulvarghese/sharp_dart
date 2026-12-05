@@ -1,3 +1,9 @@
+## 0.1.1
+
+* Added Dart Build Hook (`hook/build.dart`) for automatic SHA-256 verified prebuilt binary downloads (macOS, Linux, Windows, Android).
+* Added `.dart_tool/hooks_runner` discovery fallback in `loader.dart`.
+* Added `-Wl,-headerpad_max_install_names` for macOS Dart Build Hooks `install_name_tool` compatibility.
+
 ## 0.1.0
 
 * Initial release of `sharp_dart` powered by `sharp-rs` (`v0.4`) and `flutter_rust_bridge` (`v2.13`).
