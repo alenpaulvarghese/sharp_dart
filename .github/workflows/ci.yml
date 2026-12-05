@@ -15,9 +15,7 @@ jobs:
         os: [macos-latest, ubuntu-latest, windows-latest]
 
     steps:
-      - name: Checkout (SHA-256 compatible)
-        shell: bash
-        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+      - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -56,9 +54,7 @@ jobs:
     name: iOS Rust Cross-Check
     runs-on: macos-latest
     steps:
-      - name: Checkout (SHA-256 compatible)
-        shell: bash
-        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+      - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -76,9 +72,7 @@ jobs:
     name: Android Rust Cross-Check
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (SHA-256 compatible)
-        shell: bash
-        run: git clone --depth=1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+      - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
         with:
