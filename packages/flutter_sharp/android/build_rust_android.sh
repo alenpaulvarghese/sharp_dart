@@ -7,6 +7,23 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 RUST_DIR="$REPO_ROOT/rust"
 
+JNI_LIBS_DIR="${RUST_JNI_LIBS_DIR:-$SCRIPT_DIR/build/rustJniLibs}"
+PREBUILT_TAG="${SHARP_PREBUILT_TAG:-v0.1.0}"
+PREBUILT_URL="https://github.com/alenpaulvarghese/sharp_dart/releases/download/${PREBUILT_TAG}/flutter_sharp-android.tar.gz"
+CACHE_DIR="${SHARP_CACHE_DIR:-$HOME/.cache/flutter_sharp/$PREBUILT_TAG}"
+
+# Prefer prebuilt Android binaries when requested or when building outside the monorepo
+if [[ "${SHARP_FORCE_LOCAL_BUILD:-0}" != "1" ]] && [[ ! -f "$RUST_DIR/Cargo.toml" || "${SHARP_USE_PREBUILT:-0}" == "1" ]]; then
+  mkdir -p "$CACHE_DIR" "$JNI_LIBS_DIR"
+  ARCHIVE="$CACHE_DIR/flutter_sharp-android.tar.gz"
+  if [[ ! -f "$ARCHIVE" ]]; then
+    echo "Downloading prebuilt flutter_sharp Android binaries ($PREBUILT_TAG)..."
+    curl -fL "$PREBUILT_URL" -o "$ARCHIVE"
+  fi
+  tar -xzf "$ARCHIVE" -C "$JNI_LIBS_DIR"
+  exit 0
+fi
+
 PROFILE="${CARGO_PROFILE:-release}"
 if [[ "$PROFILE" == "debug" ]]; then
   CARGO_FLAGS=()
@@ -14,7 +31,6 @@ else
   CARGO_FLAGS=(--release)
 fi
 
-JNI_LIBS_DIR="${RUST_JNI_LIBS_DIR:-$SCRIPT_DIR/build/rustJniLibs}"
 ABIS="${SHARP_ANDROID_ABIS:-arm64-v8a}"
 API_LEVEL="${SHARP_ANDROID_API:-24}"
 
@@ -24,7 +40,7 @@ if [[ -z "$NDK_DIR" ]]; then
   NDK_DIR="$(ls -d "$HOME/Library/Android/sdk/ndk/"* 2>/dev/null | sort -V | tail -n 1 || true)"
 fi
 if [[ -z "$NDK_DIR" || ! -d "$NDK_DIR" ]]; then
-  echo "error: ANDROID_NDK_HOME not found. Install the Android NDK or set ANDROID_NDK_HOME." >&2
+  echo "error: ANDROID_NDK_HOME not found. Install the Android NDK, set ANDROID_NDK_HOME, or set SHARP_USE_PREBUILT=1." >&2
   exit 1
 fi
 
@@ -67,7 +83,7 @@ for ABI in $ABIS; do
   ABI_LIBVIPS="${LIBVIPS_DIR:-$LIBVIPS_ROOT/$ABI}"
   if [[ ! -d "$ABI_LIBVIPS" ]]; then
     echo "error: prebuilt Android libvips for $ABI not found at $ABI_LIBVIPS." >&2
-    echo "       Set LIBVIPS_ANDROID_DIR (containing $ABI/libvips*.so) or run scripts/build_libvips_android.sh." >&2
+    echo "       Set LIBVIPS_ANDROID_DIR (containing $ABI/libvips*.so) or set SHARP_USE_PREBUILT=1." >&2
     exit 1
   fi
 

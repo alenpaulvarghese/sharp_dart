@@ -62,6 +62,16 @@ final future = Sharp.fromFile('large.jpg')
 token.cancel();
 ```
 
+## Benchmarks
+
+Median of 5 runs resizing a 12 MP (`4000×3000`) JPEG to `800px` wide on Apple Silicon (reproducible via `dart run benchmark/benchmark.dart` in `packages/sharp_dart`):
+
+| Library / Output | Latency | Output Size |
+| :--- | ---: | ---: |
+| `sharp_dart` (JPEG q80) | **7 ms** (20.7× faster) | 17.4 KB |
+| `sharp_dart` (WebP q80) | **21 ms** | 8.1 KB |
+| `package:image` (JPEG q80) | 145 ms | 33.6 KB |
+
 ## Memory & Concurrency
 
 ```dart

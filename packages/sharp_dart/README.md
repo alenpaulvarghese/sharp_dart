@@ -30,6 +30,16 @@ Future<void> main() async {
 - **Safety & limits:** `limitInputPixels`, `limitInputChannels`, `limitOutputPixels`, `failOn`, `allowSvg`, `timeout`, and cooperative `SharpCancelToken` cancellation.
 - **Typed errors:** Exhaustive `sealed class SharpException` hierarchy.
 
+## Benchmarks
+
+Median of 5 runs resizing a 12 MP (`4000×3000`) JPEG to `800px` wide on Apple Silicon (`dart run benchmark/benchmark.dart`):
+
+| Library / Output | Latency | Output Size |
+| :--- | ---: | ---: |
+| `sharp_dart` (JPEG q80) | **7 ms** (20.7× faster) | 17.4 KB |
+| `sharp_dart` (WebP q80) | **21 ms** | 8.1 KB |
+| `package:image` (JPEG q80) | 145 ms | 33.6 KB |
+
 ## License
 
 Apache-2.0. The prebuilt `libvips` shared library is LGPL-3.0-or-later and dynamically linked; see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).

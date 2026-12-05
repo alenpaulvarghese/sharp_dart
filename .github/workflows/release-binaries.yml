@@ -1,0 +1,161 @@
+name: Release Prebuilt Native Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+env:
+  ANDROID_LIBVIPS_URL: "https://github.com/CaiJingLong/libvips_precompile_mobile/releases/download/android-mobipkg-2025-12-12-11/libvips-android-mobipkg-android-mobipkg-2025-12-12-11.tar.xz"
+
+jobs:
+  build-macos:
+    name: macOS (${{ matrix.arch }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x64
+            target: x86_64-apple-darwin
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build release bridge + bundled libvips
+        working-directory: rust
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package macOS archive
+        run: |
+          mkdir -p dist/stage
+          cp rust/target/${{ matrix.target }}/release/libflutter_sharp_bridge.dylib dist/stage/
+          cp rust/target/${{ matrix.target }}/release/libvips-cpp.*.dylib dist/stage/
+          tar -czf dist/flutter_sharp-macos-${{ matrix.arch }}.tar.gz -C dist/stage .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt-macos-${{ matrix.arch }}
+          path: dist/flutter_sharp-macos-${{ matrix.arch }}.tar.gz
+
+  build-linux:
+    name: Linux (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release bridge + bundled libvips
+        working-directory: rust
+        run: cargo build --release
+
+      - name: Package Linux archive
+        run: |
+          mkdir -p dist/stage
+          cp rust/target/release/libflutter_sharp_bridge.so dist/stage/
+          cp rust/target/release/libvips-cpp.so* dist/stage/
+          tar -czf dist/flutter_sharp-linux-x64.tar.gz -C dist/stage .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt-linux-x64
+          path: dist/flutter_sharp-linux-x64.tar.gz
+
+  build-windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release bridge + bundled libvips
+        working-directory: rust
+        run: cargo build --release
+
+      - name: Package Windows archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
+          Copy-Item rust/target/release/flutter_sharp_bridge.dll dist/stage/
+          Copy-Item rust/target/release/libvips-42.dll dist/stage/
+          Compress-Archive -Path dist/stage/* -DestinationPath dist/flutter_sharp-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt-windows-x64
+          path: dist/flutter_sharp-windows-x64.zip
+
+  build-android:
+    name: Android (arm64-v8a, armeabi-v7a, x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Download prebuilt Android libvips
+        run: |
+          mkdir -p third_party/libvips/android tmp_vips
+          curl -fL "$ANDROID_LIBVIPS_URL" -o tmp_vips/vips.tar.xz
+          tar -xJf tmp_vips/vips.tar.xz -C tmp_vips
+          cp -R tmp_vips/jniLibs/* third_party/libvips/android/
+          rm -rf tmp_vips
+
+      - name: Build Android Rust bridge for all ABIs
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          CARGO_PROFILE: release
+          SHARP_ANDROID_ABIS: "arm64-v8a armeabi-v7a x86_64"
+          RUST_JNI_LIBS_DIR: ${{ github.workspace }}/dist/android-jniLibs
+        run: bash packages/flutter_sharp/android/build_rust_android.sh
+
+      - name: Package Android archive
+        run: |
+          mkdir -p dist
+          tar -czf dist/flutter_sharp-android.tar.gz -C dist/android-jniLibs .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt-android
+          path: dist/flutter_sharp-android.tar.gz
+
+  publish-release:
+    name: Create GitHub Release & Checksums
+    needs: [build-macos, build-linux, build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: artifacts
+        run: sha256sum flutter_sharp-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release create "$TAG" artifacts/* \
+            --repo "${{ github.repository }}" \
+            --title "sharp_dart / flutter_sharp $TAG" \
+            --notes "Prebuilt native binaries (flutter_sharp_bridge + bundled libvips) for macOS, Linux, Windows, and Android." \
+            --latest || \
+          gh release upload "$TAG" artifacts/* --repo "${{ github.repository }}" --clobber
