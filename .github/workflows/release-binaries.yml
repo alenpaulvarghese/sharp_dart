@@ -44,7 +44,10 @@ jobs:
         run: |
           mkdir -p dist/stage
           cp rust/target/${{ matrix.target }}/release/libflutter_sharp_bridge.dylib dist/stage/
-          cp rust/target/${{ matrix.target }}/release/libvips-cpp.*.dylib dist/stage/
+          VIPS_LIB="$(find rust/target/${{ matrix.target }}/release -name 'libvips-cpp.*.dylib' -type f | head -n 1)"
+          test -n "$VIPS_LIB"
+          cp "$VIPS_LIB" dist/stage/
+          ls -la dist/stage
           tar -czf dist/flutter_sharp-macos-${{ matrix.arch }}.tar.gz -C dist/stage .
 
       - uses: actions/upload-artifact@v4
@@ -67,7 +70,10 @@ jobs:
         run: |
           mkdir -p dist/stage
           cp rust/target/release/libflutter_sharp_bridge.so dist/stage/
-          cp rust/target/release/libvips-cpp.so* dist/stage/
+          VIPS_LIB="$(find rust/target/release -name 'libvips-cpp.so*' -type f | head -n 1)"
+          test -n "$VIPS_LIB"
+          cp "$VIPS_LIB" dist/stage/
+          ls -la dist/stage
           tar -czf dist/flutter_sharp-linux-x64.tar.gz -C dist/stage .
 
       - uses: actions/upload-artifact@v4
@@ -91,7 +97,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
           Copy-Item rust/target/release/flutter_sharp_bridge.dll dist/stage/
-          Copy-Item rust/target/release/libvips-42.dll dist/stage/
+          $vipsDll = Get-ChildItem -Path rust/target/release -Recurse -Filter "libvips*.dll" | Select-Object -First 1
+          if (-not $vipsDll) { throw "libvips*.dll not found under rust/target/release" }
+          Copy-Item $vipsDll.FullName dist/stage/
+          Get-ChildItem dist/stage
           Compress-Archive -Path dist/stage/* -DestinationPath dist/flutter_sharp-windows-x64.zip
 
       - uses: actions/upload-artifact@v4
