@@ -26,7 +26,10 @@ jobs:
 
       - name: Build Rust bridge (bundled libvips, no system libvips)
         working-directory: rust
-        run: cargo build
+        shell: bash
+        run: |
+          cargo build
+          find target/debug/build -type f \( -name 'libvips-cpp.*.dylib' -o -name 'libvips-cpp.so*' -o -name 'libvips*.dll' \) -exec cp -f {} target/debug/ \;
 
       - name: Resolve Dart/Flutter workspace
         shell: bash
