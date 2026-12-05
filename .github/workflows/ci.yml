@@ -30,7 +30,11 @@ jobs:
         run: |
           cargo build
           find target/debug/build -type f \( -name 'libvips-cpp.*.dylib' -o -name 'libvips-cpp.so*' -o -name 'libvips*.dll' \) -exec cp -f {} target/debug/ \;
-          echo "$(pwd)/target/debug" >> "$GITHUB_PATH"
+          if command -v cygpath >/dev/null 2>&1; then
+            cygpath -w "$(pwd)/target/debug" >> "$GITHUB_PATH"
+          else
+            echo "$(pwd)/target/debug" >> "$GITHUB_PATH"
+          fi
 
       - name: Resolve Dart/Flutter workspace
         shell: bash
