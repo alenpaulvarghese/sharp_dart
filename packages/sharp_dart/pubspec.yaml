@@ -16,8 +16,11 @@ environment:
   sdk: ^3.9.0
 
 dependencies:
+  code_assets: ^1.0.0
+  crypto: ^3.0.6
   flutter_rust_bridge: ^2.13.0
   freezed_annotation: ^3.0.0
+  hooks: ^1.0.0
   meta: ^1.16.0
 
 dev_dependencies:

@@ -82,6 +82,19 @@ ExternalLibrary loadSharpExternalLibrary({String? libraryPath}) {
         return ExternalLibrary.open(candidate.path);
       }
     }
+    // Check Dart Build Hooks (hook/build.dart) extracted prebuilt cache.
+    final hookShared = Directory(
+      '${dir.path}$sep.dart_tool${sep}hooks_runner${sep}shared'
+      '${sep}sharp_dart${sep}build',
+    );
+    if (hookShared.existsSync()) {
+      for (final entity in hookShared.listSync(recursive: true)) {
+        if (entity is File && entity.uri.pathSegments.last == fileName) {
+          return ExternalLibrary.open(entity.path);
+        }
+      }
+    }
+
     final parent = dir.parent;
     if (parent.path == dir.path) break;
     dir = parent;
