@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Build Rust bridge (bundled libvips, no system libvips)
+        working-directory: rust
+        run: cargo build
+
+      - name: Resolve Dart/Flutter workspace
+        run: flutter pub get
+
+      - name: Analyze & test sharp_dart (unit, fuzz, memory leak)
+        working-directory: packages/sharp_dart
+        run: |
+          dart analyze --fatal-infos
+          dart test -r expanded
+
+      - name: Analyze & test flutter_sharp
+        working-directory: packages/flutter_sharp
+        run: |
+          dart analyze --fatal-infos
+          flutter test
+
+      - name: Verify pub.dev dry-run (sharp_dart)
+        working-directory: packages/sharp_dart
+        run: dart pub publish --dry-run
+
+  ios-cross-check:
+    name: iOS Rust Cross-Check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Check Rust bridge for iOS device & simulator
+        working-directory: rust
+        run: |
+          STUB=$(mktemp -d)
+          touch "$STUB/libvips.dylib"
+          LIBVIPS_DIR="$STUB" cargo check --target aarch64-apple-ios
+          LIBVIPS_DIR="$STUB" cargo check --target aarch64-apple-ios-sim
+
+  android-cross-check:
+    name: Android Rust Cross-Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Check Rust bridge for Android arm64-v8a
+        working-directory: rust
+        run: |
+          NDK_BIN="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          STUB=$(mktemp -d)
+          touch "$STUB/libvips.so"
+          LIBVIPS_DIR="$STUB" \
+            CC_aarch64_linux_android="$NDK_BIN/aarch64-linux-android24-clang" \
+            AR_aarch64_linux_android="$NDK_BIN/llvm-ar" \
+            cargo check --target aarch64-linux-android
