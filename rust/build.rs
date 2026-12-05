@@ -12,6 +12,9 @@ fn main() {
             println!(
                 "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libflutter_sharp_bridge.dylib"
             );
+            // Reserve Mach-O header space so Dart Build Hooks' install_name_tool
+            // can rewrite install names to long temporary bundle paths.
+            println!("cargo:rustc-cdylib-link-arg=-Wl,-headerpad_max_install_names");
         }
         "linux" | "android" => {
             println!("cargo:rustc-cdylib-link-arg=-Wl,-rpath,$ORIGIN");
