@@ -52,7 +52,8 @@ void main(List<String> args) async {
       return;
     }
 
-    final tag = Platform.environment['SHARP_PREBUILT_TAG'] ?? _defaultReleaseTag;
+    final tag =
+        Platform.environment['SHARP_PREBUILT_TAG'] ?? _defaultReleaseTag;
     final sharedDir = Directory.fromUri(input.outputDirectoryShared);
     await sharedDir.create(recursive: true);
 
@@ -60,7 +61,9 @@ void main(List<String> args) async {
       sharedDir.uri.resolve('$tag-$archiveName'),
     );
     final extractDir = Directory.fromUri(
-      sharedDir.uri.resolve('extracted-$tag-${archiveName.replaceAll('.', '_')}/'),
+      sharedDir.uri.resolve(
+        'extracted-$tag-${archiveName.replaceAll('.', '_')}/',
+      ),
     );
 
     if (!extractDir.existsSync() || extractDir.listSync().isEmpty) {
@@ -177,7 +180,9 @@ Future<void> _downloadAndVerify({
   required String archiveName,
   required File destination,
 }) async {
-  final expectedSha = tag == _defaultReleaseTag ? _v010Checksums[archiveName] : null;
+  final expectedSha = tag == _defaultReleaseTag
+      ? _v010Checksums[archiveName]
+      : null;
 
   if (destination.existsSync()) {
     if (expectedSha == null || _sha256File(destination) == expectedSha) {
@@ -219,7 +224,8 @@ Future<void> _downloadAndVerify({
   }
 }
 
-String _sha256File(File file) => sha256.convert(file.readAsBytesSync()).toString();
+String _sha256File(File file) =>
+    sha256.convert(file.readAsBytesSync()).toString();
 
 Future<void> _extractArchive(File archive, Directory dest) async {
   final isZip = archive.path.endsWith('.zip');

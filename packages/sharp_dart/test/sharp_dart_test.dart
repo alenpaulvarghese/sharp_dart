@@ -6,10 +6,79 @@ import 'package:test/test.dart';
 
 /// Valid 4x4 RGB PNG fixture (from sharp-rs doctest).
 final Uint8List kPng4x4 = Uint8List.fromList(const [
-  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 4,
-  0, 0, 0, 4, 8, 2, 0, 0, 0, 38, 147, 9, 41, 0, 0, 0, 16, 73, 68, 65, 84,
-  120, 156, 99, 248, 207, 192, 0, 71, 12, 196, 113, 0, 174, 147, 15, 241,
-  208, 95, 35, 158, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+  137,
+  80,
+  78,
+  71,
+  13,
+  10,
+  26,
+  10,
+  0,
+  0,
+  0,
+  13,
+  73,
+  72,
+  68,
+  82,
+  0,
+  0,
+  0,
+  4,
+  0,
+  0,
+  0,
+  4,
+  8,
+  2,
+  0,
+  0,
+  0,
+  38,
+  147,
+  9,
+  41,
+  0,
+  0,
+  0,
+  16,
+  73,
+  68,
+  65,
+  84,
+  120,
+  156,
+  99,
+  248,
+  207,
+  192,
+  0,
+  71,
+  12,
+  196,
+  113,
+  0,
+  174,
+  147,
+  15,
+  241,
+  208,
+  95,
+  35,
+  158,
+  0,
+  0,
+  0,
+  0,
+  73,
+  69,
+  78,
+  68,
+  174,
+  66,
+  96,
+  130,
 ]);
 
 void main() {
@@ -88,10 +157,9 @@ void main() {
 
     test('resize, crop/extract, rotate, blur, grayscale, and encode', () async {
       // Scale up to 64x32 PNG first, then exercise transforms.
-      final canvas = await Sharp.fromBytes(kPng4x4)
-          .resize(width: 64, height: 32, fit: Fit.fill)
-          .png()
-          .toBytes();
+      final canvas = await Sharp.fromBytes(
+        kPng4x4,
+      ).resize(width: 64, height: 32, fit: Fit.fill).png().toBytes();
 
       final processed = await Sharp.fromBytes(canvas)
           .crop(left: 4, top: 4, width: 40, height: 20)
@@ -111,10 +179,9 @@ void main() {
     });
 
     test('arbitrary rotate, modulate, negate, flatten, composite', () async {
-      final base = await Sharp.fromBytes(kPng4x4)
-          .resize(width: 40, height: 40, fit: Fit.fill)
-          .png()
-          .toBytes();
+      final base = await Sharp.fromBytes(
+        kPng4x4,
+      ).resize(width: 40, height: 40, fit: Fit.fill).png().toBytes();
 
       final out = await Sharp.fromBytes(base)
           .modulate(brightness: 1.1, saturation: 0.9, hue: 15)
@@ -170,7 +237,7 @@ void main() {
     test('rejects SVG by default unless allowSvg is called', () async {
       final svg = Uint8List.fromList(
         '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">'
-        '<rect width="8" height="8" fill="red"/></svg>'
+                '<rect width="8" height="8" fill="red"/></svg>'
             .codeUnits,
       );
       await expectLater(
@@ -189,18 +256,93 @@ void main() {
       expect(meta.height, 8);
     });
 
-    test('pre-cancelled SharpCancelToken throws SharpCancelledException', () async {
-      final token = SharpCancelToken()..cancel();
-      await expectLater(
-        Sharp.fromBytes(kPng4x4).png().toBytes(cancelToken: token),
-        throwsA(isA<SharpCancelledException>()),
-      );
-    });
+    test(
+      'pre-cancelled SharpCancelToken throws SharpCancelledException',
+      () async {
+        final token = SharpCancelToken()..cancel();
+        await expectLater(
+          Sharp.fromBytes(kPng4x4).png().toBytes(cancelToken: token),
+          throwsA(isA<SharpCancelledException>()),
+        );
+      },
+    );
 
     test('missing file throws SharpIoException', () async {
       await expectLater(
         Sharp.fromFile('/nonexistent/path/to/image.png').metadata(),
         throwsA(isA<SharpIoException>()),
+      );
+    });
+  });
+
+  group('Streaming I/O and multi-variant batch', () {
+    test('fromStream and toStream round-trip cleanly', () async {
+      final inputStream = Stream<List<int>>.fromIterable([
+        kPng4x4.sublist(0, 20),
+        kPng4x4.sublist(20),
+      ]);
+      final sharp = await Sharp.fromStream(inputStream);
+
+      final chunks = <Uint8List>[];
+      await for (final chunk
+          in sharp
+              .resize(width: 24, height: 24, fit: Fit.fill)
+              .webp(quality: 80)
+              .toStream()) {
+        chunks.add(chunk);
+      }
+      expect(chunks, isNotEmpty);
+
+      final builder = BytesBuilder(copy: false);
+      for (final c in chunks) {
+        builder.add(c);
+      }
+      final streamedBytes = builder.takeBytes();
+      final meta = await Sharp.fromBytes(streamedBytes).metadata();
+      expect(meta.format, 'webp');
+      expect((meta.width, meta.height), (24, 24));
+    });
+
+    test('batch produces multiple ordered variants in one FFI call', () async {
+      final results = await Sharp.fromBytes(kPng4x4)
+          .extend(
+            top: 6,
+            right: 6,
+            bottom: 6,
+            left: 6,
+            background: SharpColor.white,
+          )
+          .batch([
+            (s) => s
+                .resize(width: 12, height: 12, fit: Fit.fill)
+                .jpeg(quality: 80),
+            (s) => s
+                .resize(width: 20, height: 10, fit: Fit.fill)
+                .webp(quality: 85),
+            (s) => s.resize(width: 8, height: 8, fit: Fit.fill).png(),
+          ]);
+
+      expect(results, hasLength(3));
+      final m0 = await Sharp.fromBytes(results[0]).metadata();
+      final m1 = await Sharp.fromBytes(results[1]).metadata();
+      final m2 = await Sharp.fromBytes(results[2]).metadata();
+
+      expect((m0.format, m0.width, m0.height), ('jpeg', 12, 12));
+      expect((m1.format, m1.width, m1.height), ('webp', 20, 10));
+      expect((m2.format, m2.width, m2.height), ('png', 8, 8));
+    });
+
+    test('batch handles empty list and pre-cancelled token', () async {
+      expect(await Sharp.fromBytes(kPng4x4).batch([]), isEmpty);
+
+      final token = SharpCancelToken()..cancel();
+      await expectLater(
+        Sharp.fromBytes(kPng4x4).batch([(s) => s.png()], cancelToken: token),
+        throwsA(isA<SharpCancelledException>()),
+      );
+      await expectLater(
+        Sharp.fromBytes(kPng4x4).png().toStream(cancelToken: token).toList(),
+        throwsA(isA<SharpCancelledException>()),
       );
     });
   });

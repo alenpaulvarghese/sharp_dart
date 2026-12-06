@@ -46,10 +46,8 @@ final class SharpUnsupportedInputException extends SharpException {
 /// directly to untrusted end users.
 final class SharpEngineException extends SharpException {
   /// Creates a [SharpEngineException].
-  const SharpEngineException({
-    required this.operation,
-    required String message,
-  }) : super('$operation failed: $message');
+  const SharpEngineException({required this.operation, required String message})
+    : super('$operation failed: $message');
 
   /// The stage that failed (such as `init`, `open`, `load`, or `process`).
   final String operation;
@@ -170,15 +168,9 @@ SharpException exceptionFromDto(ffi.SharpErrorDto dto) => switch (dto) {
   ffi.SharpErrorDto_TooManyChannels(:final channels, :final limit) =>
     SharpTooManyChannelsException(channels: channels, limit: limit),
   ffi.SharpErrorDto_OutputTooLarge(:final pixels, :final limit) =>
-    SharpOutputTooLargeException(
-      pixels: pixels.toInt(),
-      limit: limit.toInt(),
-    ),
+    SharpOutputTooLargeException(pixels: pixels.toInt(), limit: limit.toInt()),
   ffi.SharpErrorDto_InputTooLarge(:final pixels, :final limit) =>
-    SharpInputTooLargeException(
-      pixels: pixels.toInt(),
-      limit: limit.toInt(),
-    ),
+    SharpInputTooLargeException(pixels: pixels.toInt(), limit: limit.toInt()),
   ffi.SharpErrorDto_Io(:final path, :final message) => SharpIoException(
     path: path,
     message: message,

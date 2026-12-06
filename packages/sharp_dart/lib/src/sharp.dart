@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -105,6 +106,15 @@ final class Sharp {
     allowSvg: false,
     timeout: null,
   );
+
+  /// Creates a pipeline by reading encoded image bytes from a [Stream].
+  static Future<Sharp> fromStream(Stream<List<int>> stream) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in stream) {
+      builder.add(chunk);
+    }
+    return Sharp.fromBytes(builder.takeBytes());
+  }
 
   final ffi.SharpInputDto _input;
   final List<ffi.SharpOpDto> _ops;
@@ -283,7 +293,12 @@ final class Sharp {
       );
     }
     return _addOp(
-      ffi.SharpOpDto.extract(left: left, top: top, width: width, height: height),
+      ffi.SharpOpDto.extract(
+        left: left,
+        top: top,
+        width: width,
+        height: height,
+      ),
     );
   }
 
@@ -314,24 +329,36 @@ final class Sharp {
     }
     if (normalized == 90) {
       return _copyWith(
-        ops: [..._ops, const ffi.SharpOpDto.rotate(angle: ffi.AngleDto.d90)],
+        ops: [
+          ..._ops,
+          const ffi.SharpOpDto.rotate(angle: ffi.AngleDto.d90),
+        ],
         background: mergedBg,
       );
     }
     if (normalized == 180) {
       return _copyWith(
-        ops: [..._ops, const ffi.SharpOpDto.rotate(angle: ffi.AngleDto.d180)],
+        ops: [
+          ..._ops,
+          const ffi.SharpOpDto.rotate(angle: ffi.AngleDto.d180),
+        ],
         background: mergedBg,
       );
     }
     if (normalized == 270) {
       return _copyWith(
-        ops: [..._ops, const ffi.SharpOpDto.rotate(angle: ffi.AngleDto.d270)],
+        ops: [
+          ..._ops,
+          const ffi.SharpOpDto.rotate(angle: ffi.AngleDto.d270),
+        ],
         background: mergedBg,
       );
     }
     return _copyWith(
-      ops: [..._ops, ffi.SharpOpDto.rotateAngle(degrees: degrees)],
+      ops: [
+        ..._ops,
+        ffi.SharpOpDto.rotateAngle(degrees: degrees),
+      ],
       background: mergedBg,
     );
   }
@@ -408,7 +435,12 @@ final class Sharp {
     return _copyWith(
       ops: [
         ..._ops,
-        ffi.SharpOpDto.extend(top: top, right: right, bottom: bottom, left: left),
+        ffi.SharpOpDto.extend(
+          top: top,
+          right: right,
+          bottom: bottom,
+          left: left,
+        ),
       ],
       background: _mergeBackground(background),
     );
@@ -483,8 +515,12 @@ final class Sharp {
   Sharp keepMetadata() => _copyWith(keepMetadata: true);
 
   /// Sets a custom EXIF [tag] to [value] on the encoded output.
-  Sharp withExif(String tag, String value) =>
-      _copyWith(exif: [..._exif, ffi.ExifEntryDto(tag: tag, value: value)]);
+  Sharp withExif(String tag, String value) => _copyWith(
+    exif: [
+      ..._exif,
+      ffi.ExifEntryDto(tag: tag, value: value),
+    ],
+  );
 
   /// Rejects inputs whose width * height exceeds [pixels]. Pass `0` to disable.
   Sharp limitInputPixels(int pixels) {
@@ -614,4 +650,114 @@ final class Sharp {
     );
     return metadataFromDto(dto);
   }
+
+  /// Streams encoded image chunks directly from `libvips` without buffering
+  /// the entire output image in memory.
+  ///
+  /// Ideal for HTTP responses and large file outputs.
+  Stream<Uint8List> toStream({SharpCancelToken? cancelToken}) async* {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const SharpCancelledException();
+    }
+    await ensureInitialized();
+    if (cancelToken?.isCancelled ?? false) {
+      throw const SharpCancelledException();
+    }
+    final taskId = cancelToken?.attachTask();
+    try {
+      await for (final chunk in ffi.executeToStream(
+        spec: _toSpecDto(),
+        taskId: taskId,
+      )) {
+        yield chunk;
+      }
+    } on ffi.SharpErrorDto catch (err) {
+      throw exceptionFromDto(err);
+    } finally {
+      if (taskId != null) {
+        cancelToken?.detachTask(taskId);
+      }
+    }
+  }
+
+  /// Produces multiple output variants from this pipeline's input in a single
+  /// FFI call, avoiding repeated input-byte copies across FFI.
+  ///
+  /// Each builder callback in [variants] receives `this` pipeline (with any
+  /// shared base operations already configured) and returns the variant
+  /// pipeline to encode. Variants execute concurrently in Rust, bounded by
+  /// `Sharp.configure(maxPipelines: ...)`, and results are returned in the
+  /// same order as [variants].
+  ///
+  /// ```dart
+  /// final [thumb, hero] = await Sharp.fromBytes(upload)
+  ///     .autoOrient()
+  ///     .batch([
+  ///       (s) => s.resize(width: 400).webp(quality: 75),
+  ///       (s) => s.resize(width: 1600).webp(quality: 85),
+  ///     ]);
+  /// ```
+  Future<List<Uint8List>> batch(
+    List<Sharp Function(Sharp base)> variants, {
+    SharpCancelToken? cancelToken,
+  }) async {
+    if (variants.isEmpty) {
+      return const <Uint8List>[];
+    }
+    // Use an empty placeholder input per variant so the real bytes cross FFI once.
+    final placeholder = _copyWith();
+    final emptyInput = ffi.SharpInputDto.bytes(Uint8List(0));
+    final variantDtos = <ffi.PipelineSpecDto>[
+      for (final buildVariant in variants)
+        buildVariant(placeholder)._toSpecDtoWithInput(emptyInput),
+    ];
+
+    if (cancelToken?.isCancelled ?? false) {
+      throw const SharpCancelledException();
+    }
+    await ensureInitialized();
+    if (cancelToken?.isCancelled ?? false) {
+      throw const SharpCancelledException();
+    }
+    final taskId = cancelToken?.attachTask();
+    try {
+      return await ffi.executeBatchToBytes(
+        input: _input,
+        variants: variantDtos,
+        taskId: taskId,
+      );
+    } on ffi.SharpErrorDto catch (err) {
+      throw exceptionFromDto(err);
+    } finally {
+      if (taskId != null) {
+        cancelToken?.detachTask(taskId);
+      }
+    }
+  }
+
+  ffi.PipelineSpecDto _toSpecDtoWithInput(ffi.SharpInputDto overrideInput) =>
+      ffi.PipelineSpecDto(
+        input: overrideInput,
+        ops: _ops,
+        fit: _fit?.toDto(),
+        background: _background?.toDto(),
+        withoutEnlargement: _withoutEnlargement,
+        format: _format?.toDto(),
+        quality: _quality,
+        animated: _animated,
+        keepMetadata: _keepMetadata,
+        exif: _exif,
+        limitInputPixels: _limitInputPixels != null
+            ? BigInt.from(_limitInputPixels)
+            : null,
+        limitInputChannels: _limitInputChannels,
+        limitOutputPixels: _limitOutputPixels != null
+            ? BigInt.from(_limitOutputPixels)
+            : null,
+        failOn: _failOn?.toDto(),
+        allowSvg: _allowSvg,
+        timeoutMs: _timeout != null
+            ? BigInt.from(_timeout.inMilliseconds)
+            : null,
+      );
 }

@@ -123,14 +123,18 @@ Future<void> ensureInitialized({String? libraryPath}) {
   if (RustLib.instance.initialized) {
     return Future<void>.value();
   }
-  return _initFuture ??= RustLib.init(
-    externalLibrary: loadSharpExternalLibrary(libraryPath: libraryPath),
-  ).then((_) {
-    if ((Platform.isAndroid || Platform.isIOS) && !_userConfiguredMaxPipelines) {
-      ffi.setMaxPipelines(maxPipelines: 2);
-    }
-  }).catchError((Object error, StackTrace stackTrace) {
-    _initFuture = null;
-    Error.throwWithStackTrace(error, stackTrace);
-  });
+  return _initFuture ??=
+      RustLib.init(
+            externalLibrary: loadSharpExternalLibrary(libraryPath: libraryPath),
+          )
+          .then((_) {
+            if ((Platform.isAndroid || Platform.isIOS) &&
+                !_userConfiguredMaxPipelines) {
+              ffi.setMaxPipelines(maxPipelines: 2);
+            }
+          })
+          .catchError((Object error, StackTrace stackTrace) {
+            _initFuture = null;
+            Error.throwWithStackTrace(error, stackTrace);
+          });
 }

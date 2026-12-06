@@ -1,8 +1,24 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_sharp/flutter_sharp.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _MemoryAssetBundle extends CachingAssetBundle {
+  _MemoryAssetBundle(this._assets);
+
+  final Map<String, Uint8List> _assets;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final bytes = _assets[key];
+    if (bytes == null) {
+      throw FlutterError('Asset not found: $key');
+    }
+    return ByteData.sublistView(bytes);
+  }
+}
 
 void main() {
   test('SharpColor converts losslessly to and from Flutter Color', () {
@@ -29,5 +45,28 @@ void main() {
     expect(p1, equals(p2));
     expect(p1.hashCode, equals(p2.hashCode));
     expect(p1, isNot(equals(p3)));
+  });
+
+  test('SharpFlutter.fromAsset loads bytes from AssetBundle', () async {
+    final bundle = _MemoryAssetBundle({
+      'assets/demo.png': Uint8List.fromList([1, 2, 3, 4]),
+    });
+    final sharp = await SharpFlutter.fromAsset(
+      'assets/demo.png',
+      bundle: bundle,
+    );
+    expect(sharp, isA<Sharp>());
+  });
+
+  test('SharpImage widget constructs with pipeline and cacheKey', () {
+    final widget = SharpImage(
+      pipeline: Sharp.fromBytes(Uint8List(0)).webp(),
+      cacheKey: 'hero:1',
+      width: 200,
+      height: 100,
+    );
+    expect(widget.cacheKey, 'hero:1');
+    expect(widget.width, 200);
+    expect(widget.height, 100);
   });
 }

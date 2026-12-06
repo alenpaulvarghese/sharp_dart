@@ -30,6 +30,19 @@ if [[ "${SHARP_FORCE_LOCAL_BUILD:-0}" != "1" ]] && [[ ! -f "$RUST_DIR/Cargo.toml
     echo "Downloading prebuilt flutter_sharp macOS ($ARCH_LABEL) binaries ($PREBUILT_TAG)..."
     curl -fL "$PREBUILT_URL" -o "$ARCHIVE"
   fi
+  if [[ "$PREBUILT_TAG" == "v0.1.0" ]]; then
+    if [[ "$ARCH_LABEL" == "arm64" ]]; then
+      EXPECTED_SHA="2a54fbe35e49cef6c3f661d82649ca1808f2ce91bd12cdd808ef61b43d192907"
+    else
+      EXPECTED_SHA="6d3f4a625ad930c69e228b10ba7a27b4a5079474fb518f5ec6c18338a4b76089"
+    fi
+    ACTUAL_SHA="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
+    if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
+      rm -f "$ARCHIVE"
+      echo "error: SHA-256 mismatch for $ARCHIVE (expected $EXPECTED_SHA, got $ACTUAL_SHA)" >&2
+      exit 1
+    fi
+  fi
   tar -xzf "$ARCHIVE" -C "$FRAMEWORKS_DIR"
 else
   RUST_DIR="$(cd "$RUST_DIR" && pwd)"

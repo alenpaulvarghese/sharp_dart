@@ -1,5 +1,9 @@
 # flutter_sharp
 
+[![pub.dev](https://img.shields.io/pub/v/flutter_sharp.svg)](https://pub.dev/packages/flutter_sharp)
+[![CI](https://github.com/alenpaulvarghese/sharp_dart/actions/workflows/ci.yml/badge.svg)](https://github.com/alenpaulvarghese/sharp_dart/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 High-performance cross-platform Flutter image processing powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), exposing a fluent API inspired by and modelled on Node's original [`sharp`](https://github.com/lovell/sharp) via `flutter_rust_bridge`.
 
 ## Quickstart

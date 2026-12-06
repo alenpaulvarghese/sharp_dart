@@ -29,4 +29,12 @@ export 'src/exceptions.dart'
         SharpUnsupportedInputException;
 export 'src/sharp.dart' show Sharp;
 export 'src/types.dart'
-    show BlendMode, FailOn, Fit, Gravity, ImageMetadata, SharpColor, SharpFormat, SharpOverlay;
+    show
+        BlendMode,
+        FailOn,
+        Fit,
+        Gravity,
+        ImageMetadata,
+        SharpColor,
+        SharpFormat,
+        SharpOverlay;

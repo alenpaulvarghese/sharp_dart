@@ -1,5 +1,10 @@
 # sharp_dart
 
+[![pub.dev sharp_dart](https://img.shields.io/pub/v/sharp_dart.svg?label=sharp_dart)](https://pub.dev/packages/sharp_dart)
+[![pub.dev flutter_sharp](https://img.shields.io/pub/v/flutter_sharp.svg?label=flutter_sharp)](https://pub.dev/packages/flutter_sharp)
+[![CI](https://github.com/alenpaulvarghese/sharp_dart/actions/workflows/ci.yml/badge.svg)](https://github.com/alenpaulvarghese/sharp_dart/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 High-performance cross-platform image processing for Dart and Flutter, powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), with a fluent API inspired by and modelled on Node's original [`sharp`](https://github.com/lovell/sharp) via [`flutter_rust_bridge`](https://cjycode.com/flutter_rust_bridge/).
 
 ```dart

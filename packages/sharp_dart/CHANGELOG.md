@@ -1,3 +1,9 @@
+## 0.2.0
+
+* Added true scanline streaming output via `Sharp.toStream()` backed by `sharp-rs`'s `to_async_writer` and `Sharp.fromStream()`.
+* Added single-transfer concurrent multi-variant `Sharp.batch(...)` to generate multiple outputs without repeating FFI input byte copies.
+* Added runnable `example/example.dart` and README badges.
+
 ## 0.1.1
 
 * Added Dart Build Hook (`hook/build.dart`) for automatic SHA-256 verified prebuilt binary downloads (macOS, Linux, Windows, Android).

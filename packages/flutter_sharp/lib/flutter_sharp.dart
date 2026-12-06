@@ -2,7 +2,8 @@
 /// `sharp-rs` and `libvips`, with a fluent `sharp`-style API.
 ///
 /// Re-exports the pure-Dart `sharp_dart` API and adds Flutter-specific helpers
-/// such as [SharpImageProvider] and [SharpColor] ↔ `ui.Color` conversions.
+/// such as [SharpFlutter.fromAsset], [SharpUiImageExt.toUiImage], [SharpImage],
+/// [SharpImageProvider], and [SharpColor] ↔ `ui.Color` conversions.
 ///
 /// ```dart
 /// import 'package:flutter_sharp/flutter_sharp.dart';
@@ -17,4 +18,10 @@ library;
 
 export 'package:sharp_dart/sharp_dart.dart';
 export 'src/flutter_adapters.dart'
-    show FlutterColorSharpExt, SharpColorFlutterExt, SharpImageProvider;
+    show
+        FlutterColorSharpExt,
+        SharpColorFlutterExt,
+        SharpFlutter,
+        SharpImage,
+        SharpImageProvider,
+        SharpUiImageExt;

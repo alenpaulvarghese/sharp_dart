@@ -20,6 +20,19 @@ if [[ "${SHARP_FORCE_LOCAL_BUILD:-0}" != "1" ]] && [[ ! -f "$RUST_DIR/Cargo.toml
     echo "Downloading prebuilt flutter_sharp Android binaries ($PREBUILT_TAG)..."
     curl -fL "$PREBUILT_URL" -o "$ARCHIVE"
   fi
+  if [[ "$PREBUILT_TAG" == "v0.1.0" ]]; then
+    EXPECTED_SHA="85b82c0b610394813c10df27c66db8cb5980c4cbc439d0d33094bf3f1f2f685b"
+    if command -v sha256sum >/dev/null 2>&1; then
+      ACTUAL_SHA="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+    else
+      ACTUAL_SHA="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
+    fi
+    if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
+      rm -f "$ARCHIVE"
+      echo "error: SHA-256 mismatch for $ARCHIVE (expected $EXPECTED_SHA, got $ACTUAL_SHA)" >&2
+      exit 1
+    fi
+  fi
   tar -xzf "$ARCHIVE" -C "$JNI_LIBS_DIR"
   exit 0
 fi

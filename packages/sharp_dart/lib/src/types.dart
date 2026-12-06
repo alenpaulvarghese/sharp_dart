@@ -321,7 +321,8 @@ final class SharpOverlay {
         'overlay left and top must be 32-bit signed integers',
       );
     }
-    if (opacity != null && (!opacity.isFinite || opacity < 0.0 || opacity > 1.0)) {
+    if (opacity != null &&
+        (!opacity.isFinite || opacity < 0.0 || opacity > 1.0)) {
       throw const SharpInvalidArgumentException(
         'overlay opacity must be a finite number between 0.0 and 1.0',
       );

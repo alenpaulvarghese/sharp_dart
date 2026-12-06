@@ -1,7 +1,10 @@
 use std::collections::HashMap;
+use std::pin::Pin;
 use std::sync::{LazyLock, Mutex};
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
+use crate::frb_generated::StreamSink;
 use flutter_rust_bridge::frb;
 use sharp_rs::{
     Angle, BlendMode, Color, FailOn, Fit, Format, Gravity, Metadata, Overlay, Sharp, SharpError,
@@ -592,4 +595,98 @@ pub async fn execute_metadata(
     let sharp = build_sharp(spec)?;
     let meta = run_cancellable(task_id, async move { sharp.metadata_async().await }).await?;
     Ok(meta.into())
+}
+
+struct SinkWriter {
+    sink: StreamSink<Vec<u8>>,
+}
+
+impl tokio::io::AsyncWrite for SinkWriter {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        _cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        if buf.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+        match self.sink.add(buf.to_vec()) {
+            Ok(()) => Poll::Ready(Ok(buf.len())),
+            Err(e) => Poll::Ready(Err(std::io::Error::new(
+                std::io::ErrorKind::BrokenPipe,
+                format!("{e:?}"),
+            ))),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+pub async fn execute_to_stream(
+    spec: PipelineSpecDto,
+    task_id: Option<u64>,
+    sink: StreamSink<Vec<u8>>,
+) -> Result<(), SharpErrorDto> {
+    let sharp = build_sharp(spec)?;
+    run_cancellable(task_id, async move {
+        sharp.to_async_writer(SinkWriter { sink }).await
+    })
+    .await
+}
+
+pub async fn execute_batch_to_bytes(
+    input: SharpInputDto,
+    variants: Vec<PipelineSpecDto>,
+    task_id: Option<u64>,
+) -> Result<Vec<Vec<u8>>, SharpErrorDto> {
+    if variants.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut sharps = Vec::with_capacity(variants.len());
+    for mut variant in variants {
+        variant.input = input.clone();
+        sharps.push(build_sharp(variant)?);
+    }
+
+    run_cancellable(task_id, async move {
+        let count = sharps.len();
+        let mut join_set = tokio::task::JoinSet::new();
+        for (idx, sharp) in sharps.into_iter().enumerate() {
+            join_set.spawn(async move {
+                let bytes = sharp.to_vec_async().await?;
+                Ok::<(usize, Vec<u8>), SharpError>((idx, bytes))
+            });
+        }
+
+        let mut results: Vec<Option<Vec<u8>>> = vec![None; count];
+        while let Some(joined) = join_set.join_next().await {
+            match joined {
+                Ok(Ok((idx, bytes))) => results[idx] = Some(bytes),
+                Ok(Err(err)) => {
+                    join_set.abort_all();
+                    return Err(err);
+                }
+                Err(join_err) if join_err.is_cancelled() => {
+                    return Err(SharpError::Cancelled);
+                }
+                Err(join_err) => {
+                    join_set.abort_all();
+                    return Err(SharpError::TaskFailed(join_err.to_string()));
+                }
+            }
+        }
+
+        Ok(results
+            .into_iter()
+            .map(|item| item.unwrap_or_default())
+            .collect())
+    })
+    .await
 }

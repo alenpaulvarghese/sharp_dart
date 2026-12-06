@@ -8,9 +8,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_sharp`, `run_cancellable`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `TaskGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `build_sharp`, `prune_stale_cancellations`, `run_cancellable`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `SinkWriter`, `TaskGuard`, `TaskState`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `poll_flush`, `poll_shutdown`, `poll_write`
 
 void setMaxPipelines({required int maxPipelines}) =>
     RustLib.instance.api.crateApiSetMaxPipelines(maxPipelines: maxPipelines);
@@ -40,6 +40,21 @@ Future<MetadataDto> executeMetadata({
   required PipelineSpecDto spec,
   BigInt? taskId,
 }) => RustLib.instance.api.crateApiExecuteMetadata(spec: spec, taskId: taskId);
+
+Stream<Uint8List> executeToStream({
+  required PipelineSpecDto spec,
+  BigInt? taskId,
+}) => RustLib.instance.api.crateApiExecuteToStream(spec: spec, taskId: taskId);
+
+Future<List<Uint8List>> executeBatchToBytes({
+  required SharpInputDto input,
+  required List<PipelineSpecDto> variants,
+  BigInt? taskId,
+}) => RustLib.instance.api.crateApiExecuteBatchToBytes(
+  input: input,
+  variants: variants,
+  taskId: taskId,
+);
 
 enum AngleDto { d90, d180, d270 }
 

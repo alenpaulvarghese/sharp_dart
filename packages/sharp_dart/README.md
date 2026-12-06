@@ -1,5 +1,9 @@
 # sharp_dart
 
+[![pub.dev](https://img.shields.io/pub/v/sharp_dart.svg)](https://pub.dev/packages/sharp_dart)
+[![CI](https://github.com/alenpaulvarghese/sharp_dart/actions/workflows/ci.yml/badge.svg)](https://github.com/alenpaulvarghese/sharp_dart/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 High-performance image processing for Dart powered by [`sharp-rs`](https://github.com/alenpaulvarghese/sharp-rs) and [libvips](https://www.libvips.org/), with a fluent API inspired by and modelled on Node's original [`sharp`](https://github.com/lovell/sharp).
 
 Zero dependency on `package:flutter` — works in Dart CLI tools, server frameworks (Dart Frog, Serverpod), and `dart test`. For Flutter apps, see [`flutter_sharp`](https://pub.dev/packages/flutter_sharp).
