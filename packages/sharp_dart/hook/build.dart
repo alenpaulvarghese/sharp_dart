@@ -4,21 +4,21 @@ import 'package:code_assets/code_assets.dart';
 import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
 
-const String _defaultReleaseTag = 'v0.1.0';
+const String _defaultReleaseTag = 'v0.2.0';
 const String _repoSlug = 'alenpaulvarghese/sharp_dart';
 
-/// Checksum-pinned prebuilt archives published on GitHub Releases (`v0.1.0`).
-const Map<String, String> _v010Checksums = <String, String>{
+/// Checksum-pinned prebuilt archives published on GitHub Releases (`v0.2.0`).
+const Map<String, String> _pinnedChecksums = <String, String>{
   'flutter_sharp-android.tar.gz':
-      '85b82c0b610394813c10df27c66db8cb5980c4cbc439d0d33094bf3f1f2f685b',
+      '175732ffd8ae086118439207c7fcb441340934bb27ce07a46bb264854623c94f',
   'flutter_sharp-linux-x64.tar.gz':
-      '3329ba1b4867063d2871ee117b7a483afe6859cd59b88bc9ef5db39f58809d37',
+      '2caf9d0c5852aa6cbe39f204292f1783497bc73e16ecab8e9fd81ba5a779585e',
   'flutter_sharp-macos-arm64.tar.gz':
-      '2a54fbe35e49cef6c3f661d82649ca1808f2ce91bd12cdd808ef61b43d192907',
+      '0f43ca2fae3b7ba9d45a570926a46188dd5f8c07507621b65e23ec416d712f46',
   'flutter_sharp-macos-x64.tar.gz':
-      '6d3f4a625ad930c69e228b10ba7a27b4a5079474fb518f5ec6c18338a4b76089',
+      '1bc99c9eb27affecdcc6f3d06021b1ce0df6e89855c54cbb447b80f210a8133e',
   'flutter_sharp-windows-x64.zip':
-      'be5e6128657b5c46fbf1b8b8b8ca84383ec27e721d110ce24fa29c0defaa9079',
+      '78e70385432e4032a313db3094a3530213447164173b109e5a4e9ab3561059f7',
 };
 
 void main(List<String> args) async {
@@ -181,7 +181,7 @@ Future<void> _downloadAndVerify({
   required File destination,
 }) async {
   final expectedSha = tag == _defaultReleaseTag
-      ? _v010Checksums[archiveName]
+      ? _pinnedChecksums[archiveName]
       : null;
 
   if (destination.existsSync()) {

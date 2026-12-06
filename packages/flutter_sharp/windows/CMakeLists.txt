@@ -3,9 +3,9 @@ set(PROJECT_NAME "flutter_sharp")
 project(${PROJECT_NAME} LANGUAGES C)
 
 set(RUST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../rust")
-set(PREBUILT_TAG "v0.1.0")
+set(PREBUILT_TAG "v0.2.0")
 set(PREBUILT_URL "https://github.com/alenpaulvarghese/sharp_dart/releases/download/${PREBUILT_TAG}/flutter_sharp-windows-x64.zip")
-set(PREBUILT_SHA256 "be5e6128657b5c46fbf1b8b8b8ca84383ec27e721d110ce24fa29c0defaa9079")
+set(PREBUILT_SHA256 "78e70385432e4032a313db3094a3530213447164173b109e5a4e9ab3561059f7")
 
 if(EXISTS "${RUST_DIR}/Cargo.toml" AND NOT "$ENV{SHARP_USE_PREBUILT}" STREQUAL "1")
   if(CMAKE_BUILD_TYPE STREQUAL "Debug")

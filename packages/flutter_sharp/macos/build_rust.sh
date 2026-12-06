@@ -17,7 +17,7 @@ case "$ARCH" in
   *)             ARCH_LABEL="arm64" ;;
 esac
 
-PREBUILT_TAG="${SHARP_PREBUILT_TAG:-v0.1.0}"
+PREBUILT_TAG="${SHARP_PREBUILT_TAG:-v0.2.0}"
 PREBUILT_URL="https://github.com/alenpaulvarghese/sharp_dart/releases/download/${PREBUILT_TAG}/flutter_sharp-macos-${ARCH_LABEL}.tar.gz"
 CACHE_DIR="${SHARP_CACHE_DIR:-$HOME/.cache/flutter_sharp/$PREBUILT_TAG}"
 
@@ -30,11 +30,11 @@ if [[ "${SHARP_FORCE_LOCAL_BUILD:-0}" != "1" ]] && [[ ! -f "$RUST_DIR/Cargo.toml
     echo "Downloading prebuilt flutter_sharp macOS ($ARCH_LABEL) binaries ($PREBUILT_TAG)..."
     curl -fL "$PREBUILT_URL" -o "$ARCHIVE"
   fi
-  if [[ "$PREBUILT_TAG" == "v0.1.0" ]]; then
+  if [[ "$PREBUILT_TAG" == "v0.2.0" ]]; then
     if [[ "$ARCH_LABEL" == "arm64" ]]; then
-      EXPECTED_SHA="2a54fbe35e49cef6c3f661d82649ca1808f2ce91bd12cdd808ef61b43d192907"
+      EXPECTED_SHA="0f43ca2fae3b7ba9d45a570926a46188dd5f8c07507621b65e23ec416d712f46"
     else
-      EXPECTED_SHA="6d3f4a625ad930c69e228b10ba7a27b4a5079474fb518f5ec6c18338a4b76089"
+      EXPECTED_SHA="1bc99c9eb27affecdcc6f3d06021b1ce0df6e89855c54cbb447b80f210a8133e"
     fi
     ACTUAL_SHA="$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
     if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
