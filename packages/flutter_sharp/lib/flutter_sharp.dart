@@ -23,5 +23,6 @@ export 'src/flutter_adapters.dart'
         SharpColorFlutterExt,
         SharpFlutter,
         SharpImage,
+        SharpImageCacheKey,
         SharpImageProvider,
         SharpUiImageExt;

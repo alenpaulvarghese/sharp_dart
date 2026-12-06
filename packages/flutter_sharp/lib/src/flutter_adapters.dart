@@ -37,28 +37,68 @@ extension SharpUiImageExt on Sharp {
   /// The caller is responsible for calling `image.dispose()` when done.
   Future<ui.Image> toUiImage({SharpCancelToken? cancelToken}) async {
     final bytes = await toBytes(cancelToken: cancelToken);
+    if (cancelToken?.isCancelled ?? false) {
+      throw const SharpCancelledException();
+    }
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
     try {
-      final codec = await ui.instantiateImageCodecFromBuffer(buffer);
-      try {
-        final frame = await codec.getNextFrame();
-        return frame.image;
-      } finally {
-        codec.dispose();
+      descriptor = await ui.ImageDescriptor.encoded(buffer);
+      codec = await descriptor.instantiateCodec();
+      final frame = await codec.getNextFrame();
+      if (cancelToken?.isCancelled ?? false) {
+        frame.image.dispose();
+        throw const SharpCancelledException();
       }
+      return frame.image;
     } finally {
+      codec?.dispose();
+      descriptor?.dispose();
       buffer.dispose();
     }
   }
+}
+
+/// Lightweight cache key stored in Flutter's [ImageCache] for
+/// [SharpImageProvider].
+///
+/// Storing only [cacheKey] and [scale] prevents [ImageCache] from retaining
+/// the [SharpImageProvider] or any raw input `Uint8List` buffers inside the
+/// [Sharp] pipeline.
+@immutable
+final class SharpImageCacheKey {
+  /// Creates a [SharpImageCacheKey].
+  const SharpImageCacheKey({required this.cacheKey, required this.scale});
+
+  /// User-provided cache key identifying the pipeline inputs and transforms.
+  final Object cacheKey;
+
+  /// Image scale factor.
+  final double scale;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SharpImageCacheKey &&
+          cacheKey == other.cacheKey &&
+          scale == other.scale;
+
+  @override
+  int get hashCode => Object.hash(cacheKey, scale);
+
+  @override
+  String toString() => 'SharpImageCacheKey($cacheKey, scale: $scale)';
 }
 
 /// A Flutter [ImageProvider] that executes a [Sharp] pipeline off the UI
 /// isolate and decodes the resulting bytes into a Flutter image.
 ///
 /// Provide a stable [cacheKey] representing the pipeline inputs and transforms
-/// so Flutter's [ImageCache] can deduplicate identical requests.
+/// so Flutter's [ImageCache] can deduplicate identical requests without
+/// retaining raw source image bytes.
 @immutable
-final class SharpImageProvider extends ImageProvider<SharpImageProvider> {
+final class SharpImageProvider extends ImageProvider<SharpImageCacheKey> {
   /// Creates a [SharpImageProvider] backed by [pipeline].
   const SharpImageProvider(
     this.pipeline, {
@@ -76,33 +116,48 @@ final class SharpImageProvider extends ImageProvider<SharpImageProvider> {
   final double scale;
 
   @override
-  Future<SharpImageProvider> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture<SharpImageProvider>(this);
+  Future<SharpImageCacheKey> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<SharpImageCacheKey>(
+        SharpImageCacheKey(cacheKey: cacheKey, scale: scale),
+      );
 
   @override
   ImageStreamCompleter loadImage(
-    SharpImageProvider key,
+    SharpImageCacheKey key,
     ImageDecoderCallback decode,
   ) {
     final cancelToken = SharpCancelToken();
+    var finished = false;
     return MultiFrameImageStreamCompleter(
-      codec: _loadAsync(key, decode, cancelToken),
+      codec: _loadAsync(decode, cancelToken, () => finished = true),
       scale: key.scale,
       debugLabel: 'SharpImageProvider(${key.cacheKey})',
       informationCollector: () => <DiagnosticsNode>[
         DiagnosticsProperty<Object>('cacheKey', key.cacheKey),
       ],
-    )..addOnLastListenerRemovedCallback(cancelToken.cancel);
+    )..addOnLastListenerRemovedCallback(() {
+      if (!finished) {
+        cancelToken.cancel();
+        PaintingBinding.instance.imageCache.evict(key);
+      }
+    });
   }
 
   Future<ui.Codec> _loadAsync(
-    SharpImageProvider key,
     ImageDecoderCallback decode,
     SharpCancelToken cancelToken,
+    VoidCallback onFinished,
   ) async {
-    final bytes = await key.pipeline.toBytes(cancelToken: cancelToken);
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    return decode(buffer);
+    try {
+      final bytes = await pipeline.toBytes(cancelToken: cancelToken);
+      if (cancelToken.isCancelled) {
+        throw const SharpCancelledException();
+      }
+      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      return await decode(buffer);
+    } finally {
+      onFinished();
+    }
   }
 
   @override

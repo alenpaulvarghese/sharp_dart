@@ -2337,4 +2337,305 @@ as OverlayDto,
 
 }
 
+/// @nodoc
+mixin _$SharpStreamEventDto {
+
+ Object get field0;
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharpStreamEventDto&&const DeepCollectionEquality().equals(other.field0, field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(field0));
+
+@override
+String toString() {
+  return 'SharpStreamEventDto(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+class $SharpStreamEventDtoCopyWith<$Res>  {
+$SharpStreamEventDtoCopyWith(SharpStreamEventDto _, $Res Function(SharpStreamEventDto) __);
+}
+
+
+/// Adds pattern-matching-related methods to [SharpStreamEventDto].
+extension SharpStreamEventDtoPatterns on SharpStreamEventDto {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( SharpStreamEventDto_Chunk value)?  chunk,TResult Function( SharpStreamEventDto_Error value)?  error,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case SharpStreamEventDto_Chunk() when chunk != null:
+return chunk(_that);case SharpStreamEventDto_Error() when error != null:
+return error(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( SharpStreamEventDto_Chunk value)  chunk,required TResult Function( SharpStreamEventDto_Error value)  error,}){
+final _that = this;
+switch (_that) {
+case SharpStreamEventDto_Chunk():
+return chunk(_that);case SharpStreamEventDto_Error():
+return error(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( SharpStreamEventDto_Chunk value)?  chunk,TResult? Function( SharpStreamEventDto_Error value)?  error,}){
+final _that = this;
+switch (_that) {
+case SharpStreamEventDto_Chunk() when chunk != null:
+return chunk(_that);case SharpStreamEventDto_Error() when error != null:
+return error(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( Uint8List field0)?  chunk,TResult Function( SharpErrorDto field0)?  error,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case SharpStreamEventDto_Chunk() when chunk != null:
+return chunk(_that.field0);case SharpStreamEventDto_Error() when error != null:
+return error(_that.field0);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( Uint8List field0)  chunk,required TResult Function( SharpErrorDto field0)  error,}) {final _that = this;
+switch (_that) {
+case SharpStreamEventDto_Chunk():
+return chunk(_that.field0);case SharpStreamEventDto_Error():
+return error(_that.field0);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( Uint8List field0)?  chunk,TResult? Function( SharpErrorDto field0)?  error,}) {final _that = this;
+switch (_that) {
+case SharpStreamEventDto_Chunk() when chunk != null:
+return chunk(_that.field0);case SharpStreamEventDto_Error() when error != null:
+return error(_that.field0);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class SharpStreamEventDto_Chunk extends SharpStreamEventDto {
+  const SharpStreamEventDto_Chunk(this.field0): super._();
+  
+
+@override final  Uint8List field0;
+
+/// Create a copy of SharpStreamEventDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SharpStreamEventDto_ChunkCopyWith<SharpStreamEventDto_Chunk> get copyWith => _$SharpStreamEventDto_ChunkCopyWithImpl<SharpStreamEventDto_Chunk>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharpStreamEventDto_Chunk&&const DeepCollectionEquality().equals(other.field0, field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(field0));
+
+@override
+String toString() {
+  return 'SharpStreamEventDto.chunk(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SharpStreamEventDto_ChunkCopyWith<$Res> implements $SharpStreamEventDtoCopyWith<$Res> {
+  factory $SharpStreamEventDto_ChunkCopyWith(SharpStreamEventDto_Chunk value, $Res Function(SharpStreamEventDto_Chunk) _then) = _$SharpStreamEventDto_ChunkCopyWithImpl;
+@useResult
+$Res call({
+ Uint8List field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$SharpStreamEventDto_ChunkCopyWithImpl<$Res>
+    implements $SharpStreamEventDto_ChunkCopyWith<$Res> {
+  _$SharpStreamEventDto_ChunkCopyWithImpl(this._self, this._then);
+
+  final SharpStreamEventDto_Chunk _self;
+  final $Res Function(SharpStreamEventDto_Chunk) _then;
+
+/// Create a copy of SharpStreamEventDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(SharpStreamEventDto_Chunk(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as Uint8List,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class SharpStreamEventDto_Error extends SharpStreamEventDto {
+  const SharpStreamEventDto_Error(this.field0): super._();
+  
+
+@override final  SharpErrorDto field0;
+
+/// Create a copy of SharpStreamEventDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SharpStreamEventDto_ErrorCopyWith<SharpStreamEventDto_Error> get copyWith => _$SharpStreamEventDto_ErrorCopyWithImpl<SharpStreamEventDto_Error>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharpStreamEventDto_Error&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,field0);
+
+@override
+String toString() {
+  return 'SharpStreamEventDto.error(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SharpStreamEventDto_ErrorCopyWith<$Res> implements $SharpStreamEventDtoCopyWith<$Res> {
+  factory $SharpStreamEventDto_ErrorCopyWith(SharpStreamEventDto_Error value, $Res Function(SharpStreamEventDto_Error) _then) = _$SharpStreamEventDto_ErrorCopyWithImpl;
+@useResult
+$Res call({
+ SharpErrorDto field0
+});
+
+
+$SharpErrorDtoCopyWith<$Res> get field0;
+
+}
+/// @nodoc
+class _$SharpStreamEventDto_ErrorCopyWithImpl<$Res>
+    implements $SharpStreamEventDto_ErrorCopyWith<$Res> {
+  _$SharpStreamEventDto_ErrorCopyWithImpl(this._self, this._then);
+
+  final SharpStreamEventDto_Error _self;
+  final $Res Function(SharpStreamEventDto_Error) _then;
+
+/// Create a copy of SharpStreamEventDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(SharpStreamEventDto_Error(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as SharpErrorDto,
+  ));
+}
+
+/// Create a copy of SharpStreamEventDto
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SharpErrorDtoCopyWith<$Res> get field0 {
+  
+  return $SharpErrorDtoCopyWith<$Res>(_self.field0, (value) {
+    return _then(_self.copyWith(field0: value));
+  });
+}
+}
+
 // dart format on

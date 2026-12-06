@@ -100,7 +100,7 @@ abstract class RustLibApi extends BaseApi {
     BigInt? taskId,
   });
 
-  Stream<Uint8List> crateApiExecuteToStream({
+  Stream<SharpStreamEventDto> crateApiExecuteToStream({
     required PipelineSpecDto spec,
     BigInt? taskId,
   });
@@ -283,11 +283,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Stream<Uint8List> crateApiExecuteToStream({
+  Stream<SharpStreamEventDto> crateApiExecuteToStream({
     required PipelineSpecDto spec,
     BigInt? taskId,
   }) {
-    final sink = RustStreamSink<Uint8List>();
+    final sink = RustStreamSink<SharpStreamEventDto>();
     unawaited(
       handler.executeNormal(
         NormalTask(
@@ -295,7 +295,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             final serializer = SseSerializer(generalizedFrbRustBinding);
             sse_encode_box_autoadd_pipeline_spec_dto(spec, serializer);
             sse_encode_opt_box_autoadd_u_64(taskId, serializer);
-            sse_encode_StreamSink_list_prim_u_8_strict_Sse(sink, serializer);
+            sse_encode_StreamSink_sharp_stream_event_dto_Sse(sink, serializer);
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
@@ -305,7 +305,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           },
           codec: SseCodec(
             decodeSuccessData: sse_decode_unit,
-            decodeErrorData: sse_decode_sharp_error_dto,
+            decodeErrorData: null,
           ),
           constMeta: kCrateApiExecuteToStreamConstMeta,
           argValues: [spec, taskId, sink],
@@ -378,9 +378,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  RustStreamSink<Uint8List> dco_decode_StreamSink_list_prim_u_8_strict_Sse(
-    dynamic raw,
-  ) {
+  RustStreamSink<SharpStreamEventDto>
+  dco_decode_StreamSink_sharp_stream_event_dto_Sse(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     throw UnimplementedError();
   }
@@ -467,6 +466,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PipelineSpecDto dco_decode_box_autoadd_pipeline_spec_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_pipeline_spec_dto(raw);
+  }
+
+  @protected
+  SharpErrorDto dco_decode_box_autoadd_sharp_error_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_sharp_error_dto(raw);
   }
 
   @protected
@@ -846,6 +851,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SharpStreamEventDto dco_decode_sharp_stream_event_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return SharpStreamEventDto_Chunk(
+          dco_decode_list_prim_u_8_strict(raw[1]),
+        );
+      case 1:
+        return SharpStreamEventDto_Error(
+          dco_decode_box_autoadd_sharp_error_dto(raw[1]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -877,7 +899,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  RustStreamSink<Uint8List> sse_decode_StreamSink_list_prim_u_8_strict_Sse(
+  RustStreamSink<SharpStreamEventDto>
+  sse_decode_StreamSink_sharp_stream_event_dto_Sse(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -973,6 +996,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_pipeline_spec_dto(deserializer));
+  }
+
+  @protected
+  SharpErrorDto sse_decode_box_autoadd_sharp_error_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_sharp_error_dto(deserializer));
   }
 
   @protected
@@ -1494,6 +1525,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  SharpStreamEventDto sse_decode_sharp_stream_event_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_field0 = sse_decode_list_prim_u_8_strict(deserializer);
+        return SharpStreamEventDto_Chunk(var_field0);
+      case 1:
+        var var_field0 = sse_decode_box_autoadd_sharp_error_dto(deserializer);
+        return SharpStreamEventDto_Error(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
@@ -1526,15 +1576,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_StreamSink_list_prim_u_8_strict_Sse(
-    RustStreamSink<Uint8List> self,
+  void sse_encode_StreamSink_sharp_stream_event_dto_Sse(
+    RustStreamSink<SharpStreamEventDto> self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(
       self.setupAndSerialize(
         codec: SseCodec(
-          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeSuccessData: sse_decode_sharp_stream_event_dto,
           decodeErrorData: sse_decode_AnyhowException,
         ),
       ),
@@ -1645,6 +1695,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_pipeline_spec_dto(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_sharp_error_dto(
+    SharpErrorDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_sharp_error_dto(self, serializer);
   }
 
   @protected
@@ -2115,6 +2174,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case SharpOpDto_Composite(overlay: final overlay):
         sse_encode_i_32(15, serializer);
         sse_encode_box_autoadd_overlay_dto(overlay, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_sharp_stream_event_dto(
+    SharpStreamEventDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case SharpStreamEventDto_Chunk(field0: final field0):
+        sse_encode_i_32(0, serializer);
+        sse_encode_list_prim_u_8_strict(field0, serializer);
+      case SharpStreamEventDto_Error(field0: final field0):
+        sse_encode_i_32(1, serializer);
+        sse_encode_box_autoadd_sharp_error_dto(field0, serializer);
     }
   }
 

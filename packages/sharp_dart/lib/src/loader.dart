@@ -106,6 +106,7 @@ ExternalLibrary loadSharpExternalLibrary({String? libraryPath}) {
 
 Future<void>? _initFuture;
 bool _userConfiguredMaxPipelines = false;
+bool _userConfiguredConcurrency = false;
 
 /// Marks that the caller explicitly configured `maxPipelines`, preventing the
 /// automatic mobile default from overriding it.
@@ -113,12 +114,18 @@ void markUserConfiguredMaxPipelines() {
   _userConfiguredMaxPipelines = true;
 }
 
+/// Marks that the caller explicitly configured `concurrency`, preventing the
+/// automatic mobile default from overriding it.
+void markUserConfiguredConcurrency() {
+  _userConfiguredConcurrency = true;
+}
+
 /// Ensures the FRB runtime and native `flutter_sharp_bridge` library are
 /// initialized. Idempotent and safe to call multiple times.
 ///
-/// On Android and iOS, automatically sets a conservative default of
-/// `maxPipelines = 2` to prevent mobile OOM kills unless overridden via
-/// `Sharp.configure`.
+/// On Android and iOS, automatically sets conservative defaults of
+/// `maxPipelines = 2` and `concurrency = 2` to prevent mobile OOM kills unless
+/// overridden via `Sharp.configure`.
 Future<void> ensureInitialized({String? libraryPath}) {
   if (RustLib.instance.initialized) {
     return Future<void>.value();
@@ -128,9 +135,13 @@ Future<void> ensureInitialized({String? libraryPath}) {
             externalLibrary: loadSharpExternalLibrary(libraryPath: libraryPath),
           )
           .then((_) {
-            if ((Platform.isAndroid || Platform.isIOS) &&
-                !_userConfiguredMaxPipelines) {
-              ffi.setMaxPipelines(maxPipelines: 2);
+            if (Platform.isAndroid || Platform.isIOS) {
+              if (!_userConfiguredMaxPipelines) {
+                ffi.setMaxPipelines(maxPipelines: 2);
+              }
+              if (!_userConfiguredConcurrency) {
+                ffi.setConcurrency(concurrency: 2);
+              }
             }
           })
           .catchError((Object error, StackTrace stackTrace) {

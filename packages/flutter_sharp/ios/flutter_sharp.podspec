@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'flutter_sharp'
-  s.version          = '0.2.0'
+  s.version          = '0.2.1'
   s.summary          = 'High-performance Flutter image processing powered by sharp-rs and libvips.'
   s.description      = <<-DESC
     High-performance cross-platform Flutter image processing powered by sharp-rs and libvips,

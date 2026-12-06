@@ -1,3 +1,10 @@
+## 0.2.1
+
+* Fixed `SharpUiImageExt.toUiImage()` double-dispose of `ui.ImmutableBuffer` by using `ui.ImageDescriptor.encoded(...)` with cancellation checks.
+* Fixed `SharpImageProvider` pinning raw input `Uint8List`s in Flutter's `ImageCache` by introducing lightweight `SharpImageCacheKey`.
+* Evicted cancelled pending `SharpImageProvider` entries and old `MemoryImage` frames in the example app.
+* Updated `sharp_dart` dependency to `^0.2.1`.
+
 ## 0.2.0
 
 * Added `SharpFlutter.fromAsset(...)`, `Sharp.toUiImage(...)`, and the `SharpImage` widget.

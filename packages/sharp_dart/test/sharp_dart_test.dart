@@ -345,5 +345,34 @@ void main() {
         throwsA(isA<SharpCancelledException>()),
       );
     });
+
+    test(
+      'toStream surfaces SharpException on stream without unhandled zone errors',
+      () async {
+        await expectLater(
+          Sharp.fromBytes(
+            Uint8List.fromList([0, 1, 2]),
+          ).png().toStream().toList(),
+          throwsA(isA<SharpException>()),
+        );
+      },
+    );
+
+    test('toStream early cancellation (stream.first) exits cleanly', () async {
+      final firstChunk = await Sharp.fromBytes(
+        kPng4x4,
+      ).resize(width: 256, height: 256, fit: Fit.fill).png().toStream().first;
+      expect(firstChunk, isNotEmpty);
+    });
+
+    test('fromStream enforces maxBytes limit', () async {
+      await expectLater(
+        Sharp.fromStream(
+          Stream<List<int>>.fromIterable([kPng4x4]),
+          maxBytes: 16,
+        ),
+        throwsA(isA<SharpInvalidArgumentException>()),
+      );
+    });
   });
 }

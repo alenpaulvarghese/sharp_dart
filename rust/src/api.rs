@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::io::Cursor;
 use std::pin::Pin;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
@@ -16,29 +17,82 @@ enum TaskState {
     CancelledBeforeStart(Instant),
 }
 
+const MAX_PRE_START_CANCELS: usize = 256;
+const PRE_START_CANCEL_TTL: Duration = Duration::from_secs(5);
+
 static ACTIVE_TASKS: LazyLock<Mutex<HashMap<u64, TaskState>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+fn lock_tasks() -> MutexGuard<'static, HashMap<u64, TaskState>> {
+    ACTIVE_TASKS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 struct TaskGuard {
     task_id: u64,
+    abort_handle: Option<AbortHandle>,
+}
+
+impl TaskGuard {
+    fn disarm(&mut self) {
+        self.abort_handle = None;
+    }
 }
 
 impl Drop for TaskGuard {
     fn drop(&mut self) {
-        if let Ok(mut map) = ACTIVE_TASKS.lock() {
-            map.remove(&self.task_id);
+        if let Some(handle) = self.abort_handle.take() {
+            handle.abort();
+        }
+        let mut map = lock_tasks();
+        map.remove(&self.task_id);
+        if map.capacity() > 128 && map.len() * 4 < map.capacity() {
+            map.shrink_to_fit();
         }
     }
 }
 
 fn prune_stale_cancellations(map: &mut HashMap<u64, TaskState>) {
-    if map.len() > 64 {
-        let ttl = Duration::from_secs(30);
-        map.retain(|_, state| match state {
-            TaskState::Running(_) => true,
-            TaskState::CancelledBeforeStart(at) => at.elapsed() < ttl,
-        });
+    map.retain(|_, state| match state {
+        TaskState::Running(_) => true,
+        TaskState::CancelledBeforeStart(at) => at.elapsed() < PRE_START_CANCEL_TTL,
+    });
+
+    // Hard cap pre-start cancellations so bursts cannot grow the map unboundedly.
+    let pre_start_count = map
+        .values()
+        .filter(|s| matches!(s, TaskState::CancelledBeforeStart(_)))
+        .count();
+    if pre_start_count >= MAX_PRE_START_CANCELS {
+        let mut pre_starts: Vec<(u64, Instant)> = map
+            .iter()
+            .filter_map(|(&id, s)| match s {
+                TaskState::CancelledBeforeStart(at) => Some((id, *at)),
+                TaskState::Running(_) => None,
+            })
+            .collect();
+        pre_starts.sort_by_key(|&(_, at)| at);
+        let to_remove = pre_start_count - (MAX_PRE_START_CANCELS / 2);
+        for (id, _) in pre_starts.into_iter().take(to_remove) {
+            map.remove(&id);
+        }
     }
+
+    if map.capacity() > 128 && map.len() * 4 < map.capacity() {
+        map.shrink_to_fit();
+    }
+}
+
+/// Checks and consumes any early cancellation recorded before a pipeline started.
+fn check_early_cancel(task_id: Option<u64>) -> Result<(), SharpErrorDto> {
+    let Some(id) = task_id else {
+        return Ok(());
+    };
+    let mut map = lock_tasks();
+    if matches!(map.get(&id), Some(TaskState::CancelledBeforeStart(_))) {
+        map.remove(&id);
+        return Err(SharpErrorDto::Cancelled);
+    }
+    Ok(())
 }
 
 #[derive(Clone, Debug)]
@@ -401,11 +455,21 @@ impl From<SharpError> for SharpErrorDto {
     }
 }
 
+#[derive(Clone, Debug)]
+pub enum SharpStreamEventDto {
+    Chunk(Vec<u8>),
+    Error(SharpErrorDto),
+}
+
 fn build_sharp(spec: PipelineSpecDto) -> Result<Sharp, SharpErrorDto> {
-    let mut sharp = match spec.input {
-        SharpInputDto::Bytes(bytes) => Sharp::from_bytes(bytes),
+    let sharp = match &spec.input {
+        SharpInputDto::Bytes(bytes) => Sharp::from_bytes(bytes.clone()),
         SharpInputDto::File(path) => Sharp::from_path(path),
     };
+    apply_pipeline_spec(sharp, spec)
+}
+
+fn apply_pipeline_spec(mut sharp: Sharp, spec: PipelineSpecDto) -> Result<Sharp, SharpErrorDto> {
 
     for op in spec.ops {
         sharp = match op {
@@ -506,33 +570,33 @@ where
         return fut.await.map_err(SharpErrorDto::from);
     };
 
-    // Check if cancel_task() arrived before this Tokio task started.
-    if let Ok(mut map) = ACTIVE_TASKS.lock() {
-        if matches!(map.get(&id), Some(TaskState::CancelledBeforeStart(_))) {
-            map.remove(&id);
-            return Err(SharpErrorDto::Cancelled);
-        }
-    }
+    check_early_cancel(Some(id))?;
 
     let handle = tokio::spawn(fut);
     let abort_handle = handle.abort_handle();
-    if let Ok(mut map) = ACTIVE_TASKS.lock() {
+    {
+        let mut map = lock_tasks();
         if matches!(map.get(&id), Some(TaskState::CancelledBeforeStart(_))) {
             map.remove(&id);
             abort_handle.abort();
             return Err(SharpErrorDto::Cancelled);
         }
-        map.insert(id, TaskState::Running(abort_handle));
+        map.insert(id, TaskState::Running(abort_handle.clone()));
     }
-    let _guard = TaskGuard { task_id: id };
+    let mut guard = TaskGuard {
+        task_id: id,
+        abort_handle: Some(abort_handle),
+    };
 
-    match handle.await {
+    let result = match handle.await {
         Ok(res) => res.map_err(SharpErrorDto::from),
         Err(join_err) if join_err.is_cancelled() => Err(SharpErrorDto::Cancelled),
         Err(join_err) => Err(SharpErrorDto::Unknown {
             message: join_err.to_string(),
         }),
-    }
+    };
+    guard.disarm();
+    result
 }
 
 #[frb(sync)]
@@ -547,30 +611,29 @@ pub fn set_concurrency(concurrency: u32) {
 
 #[frb(sync)]
 pub fn cancel_task(task_id: u64) -> bool {
-    if let Ok(mut map) = ACTIVE_TASKS.lock() {
-        match map.remove(&task_id) {
-            Some(TaskState::Running(handle)) => {
-                handle.abort();
-                return true;
-            }
-            Some(TaskState::CancelledBeforeStart(at)) => {
-                map.insert(task_id, TaskState::CancelledBeforeStart(at));
-                return true;
-            }
-            None => {
-                prune_stale_cancellations(&mut map);
-                map.insert(task_id, TaskState::CancelledBeforeStart(Instant::now()));
-                return false;
-            }
+    let mut map = lock_tasks();
+    match map.remove(&task_id) {
+        Some(TaskState::Running(handle)) => {
+            handle.abort();
+            true
+        }
+        Some(TaskState::CancelledBeforeStart(at)) => {
+            map.insert(task_id, TaskState::CancelledBeforeStart(at));
+            true
+        }
+        None => {
+            prune_stale_cancellations(&mut map);
+            map.insert(task_id, TaskState::CancelledBeforeStart(Instant::now()));
+            false
         }
     }
-    false
 }
 
 pub async fn execute_to_bytes(
     spec: PipelineSpecDto,
     task_id: Option<u64>,
 ) -> Result<Vec<u8>, SharpErrorDto> {
+    check_early_cancel(task_id)?;
     let sharp = build_sharp(spec)?;
     run_cancellable(task_id, async move { sharp.to_vec_async().await }).await
 }
@@ -580,6 +643,7 @@ pub async fn execute_to_file(
     output_path: String,
     task_id: Option<u64>,
 ) -> Result<(), SharpErrorDto> {
+    check_early_cancel(task_id)?;
     let sharp = build_sharp(spec)?;
     run_cancellable(
         task_id,
@@ -592,13 +656,14 @@ pub async fn execute_metadata(
     spec: PipelineSpecDto,
     task_id: Option<u64>,
 ) -> Result<MetadataDto, SharpErrorDto> {
+    check_early_cancel(task_id)?;
     let sharp = build_sharp(spec)?;
     let meta = run_cancellable(task_id, async move { sharp.metadata_async().await }).await?;
     Ok(meta.into())
 }
 
 struct SinkWriter {
-    sink: StreamSink<Vec<u8>>,
+    sink: StreamSink<SharpStreamEventDto>,
 }
 
 impl tokio::io::AsyncWrite for SinkWriter {
@@ -610,7 +675,7 @@ impl tokio::io::AsyncWrite for SinkWriter {
         if buf.is_empty() {
             return Poll::Ready(Ok(0));
         }
-        match self.sink.add(buf.to_vec()) {
+        match self.sink.add(SharpStreamEventDto::Chunk(buf.to_vec())) {
             Ok(()) => Poll::Ready(Ok(buf.len())),
             Err(e) => Poll::Ready(Err(std::io::Error::new(
                 std::io::ErrorKind::BrokenPipe,
@@ -628,16 +693,44 @@ impl tokio::io::AsyncWrite for SinkWriter {
     }
 }
 
+/// Streams encoded chunks and terminal errors through `sink` so FRB's
+/// `unawaited(...)` wrapper never throws an unhandled Zone exception.
 pub async fn execute_to_stream(
     spec: PipelineSpecDto,
     task_id: Option<u64>,
-    sink: StreamSink<Vec<u8>>,
-) -> Result<(), SharpErrorDto> {
-    let sharp = build_sharp(spec)?;
-    run_cancellable(task_id, async move {
-        sharp.to_async_writer(SinkWriter { sink }).await
+    sink: StreamSink<SharpStreamEventDto>,
+) {
+    if let Err(err) = check_early_cancel(task_id) {
+        let _ = sink.add(SharpStreamEventDto::Error(err));
+        return;
+    }
+
+    let sharp = match build_sharp(spec) {
+        Ok(s) => s,
+        Err(err) => {
+            let _ = sink.add(SharpStreamEventDto::Error(err));
+            return;
+        }
+    };
+
+    let error_sink = sink.clone();
+    let res = run_cancellable(task_id, async move {
+        match sharp.to_async_writer(SinkWriter { sink }).await {
+            Ok(()) => Ok(()),
+            // Dart consumer closed/cancelled the stream early; treat as clean stop.
+            Err(SharpError::StreamIo(io_err))
+                if io_err.kind() == std::io::ErrorKind::BrokenPipe =>
+            {
+                Ok(())
+            }
+            Err(err) => Err(err),
+        }
     })
-    .await
+    .await;
+
+    if let Err(err) = res {
+        let _ = error_sink.add(SharpStreamEventDto::Error(err));
+    }
 }
 
 pub async fn execute_batch_to_bytes(
@@ -645,14 +738,28 @@ pub async fn execute_batch_to_bytes(
     variants: Vec<PipelineSpecDto>,
     task_id: Option<u64>,
 ) -> Result<Vec<Vec<u8>>, SharpErrorDto> {
+    check_early_cancel(task_id)?;
     if variants.is_empty() {
         return Ok(Vec::new());
     }
 
+    // Share input bytes via Arc<[u8]> + Cursor with zero extra copies.
+    enum BatchInput {
+        Bytes(Arc<[u8]>),
+        File(String),
+    }
+    let shared_input = match input {
+        SharpInputDto::Bytes(bytes) => BatchInput::Bytes(Arc::from(bytes)),
+        SharpInputDto::File(path) => BatchInput::File(path),
+    };
+
     let mut sharps = Vec::with_capacity(variants.len());
-    for mut variant in variants {
-        variant.input = input.clone();
-        sharps.push(build_sharp(variant)?);
+    for variant in variants {
+        let base = match &shared_input {
+            BatchInput::Bytes(arc_bytes) => Sharp::from_reader(Cursor::new(Arc::clone(arc_bytes))),
+            BatchInput::File(path) => Sharp::from_path(path),
+        };
+        sharps.push(apply_pipeline_spec(base, variant)?);
     }
 
     run_cancellable(task_id, async move {

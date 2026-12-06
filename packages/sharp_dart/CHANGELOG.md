@@ -1,3 +1,10 @@
+## 0.2.1
+
+* Fixed `Sharp.toStream()` error delivery and early consumer cancellation (streams now emit typed `SharpException`s directly without unhandled Zone errors and abort in-flight `libvips` tasks on early cancel).
+* Eliminated `N×` input buffer cloning in `Sharp.batch()` via shared `Arc<[u8]>` + `Cursor`.
+* Hardened `ACTIVE_TASKS` cancellation registry with poison recovery, `TaskGuard` drop abort, 5s TTL + 256-entry cap, and `shrink_to_fit()`.
+* Added optional `maxBytes` guard to `Sharp.fromStream()` and capped default mobile `concurrency = 2` alongside `maxPipelines = 2`.
+
 ## 0.2.0
 
 * Added true scanline streaming output via `Sharp.toStream()` backed by `sharp-rs`'s `to_async_writer` and `Sharp.fromStream()`.

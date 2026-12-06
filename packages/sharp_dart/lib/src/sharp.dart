@@ -108,9 +108,27 @@ final class Sharp {
   );
 
   /// Creates a pipeline by reading encoded image bytes from a [Stream].
-  static Future<Sharp> fromStream(Stream<List<int>> stream) async {
+  ///
+  /// Pass [maxBytes] to reject oversized untrusted streams early before
+  /// buffering the full payload in memory.
+  static Future<Sharp> fromStream(
+    Stream<List<int>> stream, {
+    int? maxBytes,
+  }) async {
+    if (maxBytes != null && maxBytes <= 0) {
+      throw const SharpInvalidArgumentException(
+        'maxBytes must be a positive integer',
+      );
+    }
     final builder = BytesBuilder(copy: false);
+    var total = 0;
     await for (final chunk in stream) {
+      total += chunk.length;
+      if (maxBytes != null && total > maxBytes) {
+        throw SharpInvalidArgumentException(
+          'Stream exceeded maxBytes limit ($total > $maxBytes)',
+        );
+      }
       builder.add(chunk);
     }
     return Sharp.fromBytes(builder.takeBytes());
@@ -166,6 +184,7 @@ final class Sharp {
           'concurrency must be between 1 and 4294967295',
         );
       }
+      markUserConfiguredConcurrency();
       ffi.setConcurrency(concurrency: concurrency);
     }
   }
@@ -651,10 +670,15 @@ final class Sharp {
     return metadataFromDto(dto);
   }
 
-  /// Streams encoded image chunks directly from `libvips` without buffering
-  /// the entire output image in memory.
+  /// Streams encoded image chunks from `libvips` as they are produced.
   ///
-  /// Ideal for HTTP responses and large file outputs.
+  /// Cancelling the returned stream subscription (for example via `stream.first`
+  /// or `sub.cancel()`) automatically aborts the underlying Rust / `libvips`
+  /// pipeline cooperatively.
+  ///
+  /// Note: Because `flutter_rust_bridge` posts chunks asynchronously across the
+  /// Dart isolate port, a paused or very slow consumer may still buffer chunks
+  /// in the Dart receive port until consumed.
   Stream<Uint8List> toStream({SharpCancelToken? cancelToken}) async* {
     if (cancelToken?.isCancelled ?? false) {
       throw const SharpCancelledException();
@@ -663,19 +687,30 @@ final class Sharp {
     if (cancelToken?.isCancelled ?? false) {
       throw const SharpCancelledException();
     }
-    final taskId = cancelToken?.attachTask();
+
+    // Always allocate an internal taskId so early stream cancellation aborts
+    // the Rust blocking pipeline even when no SharpCancelToken is provided.
+    final taskId = SharpCancelToken.allocateTaskId();
+    cancelToken?.attachExistingTask(taskId);
+    var completed = false;
     try {
-      await for (final chunk in ffi.executeToStream(
+      await for (final event in ffi.executeToStream(
         spec: _toSpecDto(),
         taskId: taskId,
       )) {
-        yield chunk;
+        switch (event) {
+          case ffi.SharpStreamEventDto_Chunk(:final field0):
+            yield field0;
+          case ffi.SharpStreamEventDto_Error(:final field0):
+            completed = true;
+            throw exceptionFromDto(field0);
+        }
       }
-    } on ffi.SharpErrorDto catch (err) {
-      throw exceptionFromDto(err);
+      completed = true;
     } finally {
-      if (taskId != null) {
-        cancelToken?.detachTask(taskId);
+      cancelToken?.detachTask(taskId);
+      if (!completed) {
+        ffi.cancelTask(taskId: taskId);
       }
     }
   }

@@ -1,6 +1,6 @@
 name: sharp_dart
 description: High-performance image processing for Dart powered by sharp-rs and libvips, with a fluent sharp-style API.
-version: 0.2.0
+version: 0.2.1
 repository: https://github.com/alenpaulvarghese/sharp_dart
 issue_tracker: https://github.com/alenpaulvarghese/sharp_dart/issues
 topics:

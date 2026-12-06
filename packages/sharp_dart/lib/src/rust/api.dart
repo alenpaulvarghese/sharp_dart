@@ -8,9 +8,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'api.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_sharp`, `prune_stale_cancellations`, `run_cancellable`
+// These functions are ignored because they are not marked as `pub`: `apply_pipeline_spec`, `build_sharp`, `check_early_cancel`, `disarm`, `lock_tasks`, `prune_stale_cancellations`, `run_cancellable`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `SinkWriter`, `TaskGuard`, `TaskState`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `poll_flush`, `poll_shutdown`, `poll_write`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `poll_flush`, `poll_shutdown`, `poll_write`
 
 void setMaxPipelines({required int maxPipelines}) =>
     RustLib.instance.api.crateApiSetMaxPipelines(maxPipelines: maxPipelines);
@@ -41,7 +41,9 @@ Future<MetadataDto> executeMetadata({
   BigInt? taskId,
 }) => RustLib.instance.api.crateApiExecuteMetadata(spec: spec, taskId: taskId);
 
-Stream<Uint8List> executeToStream({
+/// Streams encoded chunks and terminal errors through `sink` so FRB's
+/// `unawaited(...)` wrapper never throws an unhandled Zone exception.
+Stream<SharpStreamEventDto> executeToStream({
   required PipelineSpecDto spec,
   BigInt? taskId,
 }) => RustLib.instance.api.crateApiExecuteToStream(spec: spec, taskId: taskId);
@@ -397,4 +399,14 @@ sealed class SharpOpDto with _$SharpOpDto {
   }) = SharpOpDto_Modulate;
   const factory SharpOpDto.composite({required OverlayDto overlay}) =
       SharpOpDto_Composite;
+}
+
+@freezed
+sealed class SharpStreamEventDto with _$SharpStreamEventDto {
+  const SharpStreamEventDto._();
+
+  const factory SharpStreamEventDto.chunk(Uint8List field0) =
+      SharpStreamEventDto_Chunk;
+  const factory SharpStreamEventDto.error(SharpErrorDto field0) =
+      SharpStreamEventDto_Error;
 }

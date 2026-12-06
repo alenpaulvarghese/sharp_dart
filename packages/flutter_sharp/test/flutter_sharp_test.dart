@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_sharp/flutter_sharp.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +58,20 @@ void main() {
     );
     expect(sharp, isA<Sharp>());
   });
+
+  test(
+    'SharpImageProvider.obtainKey returns lightweight SharpImageCacheKey',
+    () async {
+      final provider = SharpImageProvider(
+        Sharp.fromBytes(Uint8List(1024)),
+        cacheKey: 'thumb:42',
+        scale: 2.0,
+      );
+      final key = await provider.obtainKey(ImageConfiguration.empty);
+      expect(key, isA<SharpImageCacheKey>());
+      expect(key, const SharpImageCacheKey(cacheKey: 'thumb:42', scale: 2.0));
+    },
+  );
 
   test('SharpImage widget constructs with pipeline and cacheKey', () {
     final widget = SharpImage(

@@ -24,9 +24,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
-  RustStreamSink<Uint8List> dco_decode_StreamSink_list_prim_u_8_strict_Sse(
-    dynamic raw,
-  );
+  RustStreamSink<SharpStreamEventDto>
+  dco_decode_StreamSink_sharp_stream_event_dto_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -69,6 +68,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PipelineSpecDto dco_decode_box_autoadd_pipeline_spec_dto(dynamic raw);
+
+  @protected
+  SharpErrorDto dco_decode_box_autoadd_sharp_error_dto(dynamic raw);
 
   @protected
   SharpInputDto dco_decode_box_autoadd_sharp_input_dto(dynamic raw);
@@ -176,6 +178,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SharpOpDto dco_decode_sharp_op_dto(dynamic raw);
 
   @protected
+  SharpStreamEventDto dco_decode_sharp_stream_event_dto(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
 
   @protected
@@ -191,7 +196,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
-  RustStreamSink<Uint8List> sse_decode_StreamSink_list_prim_u_8_strict_Sse(
+  RustStreamSink<SharpStreamEventDto>
+  sse_decode_StreamSink_sharp_stream_event_dto_Sse(
     SseDeserializer deserializer,
   );
 
@@ -238,6 +244,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PipelineSpecDto sse_decode_box_autoadd_pipeline_spec_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SharpErrorDto sse_decode_box_autoadd_sharp_error_dto(
     SseDeserializer deserializer,
   );
 
@@ -363,6 +374,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SharpOpDto sse_decode_sharp_op_dto(SseDeserializer deserializer);
 
   @protected
+  SharpStreamEventDto sse_decode_sharp_stream_event_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
@@ -381,8 +397,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_StreamSink_list_prim_u_8_strict_Sse(
-    RustStreamSink<Uint8List> self,
+  void sse_encode_StreamSink_sharp_stream_event_dto_Sse(
+    RustStreamSink<SharpStreamEventDto> self,
     SseSerializer serializer,
   );
 
@@ -446,6 +462,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_pipeline_spec_dto(
     PipelineSpecDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sharp_error_dto(
+    SharpErrorDto self,
     SseSerializer serializer,
   );
 
@@ -592,6 +614,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_sharp_op_dto(SharpOpDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sharp_stream_event_dto(
+    SharpStreamEventDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

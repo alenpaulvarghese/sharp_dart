@@ -75,14 +75,19 @@ class _DemoHomePageState extends State<_DemoHomePage> {
     try {
       final file = await _picker.pickImage(source: ImageSource.gallery);
       if (file == null) return;
-      final inputMeta = await Sharp.fromFile(file.path).metadata();
-      if (!mounted) return;
+      _activeToken?.cancel();
+      final token = SharpCancelToken();
+      _activeToken = token;
+      final inputMeta = await Sharp.fromFile(file.path).metadata(cancelToken: token);
+      if (!mounted || token.isCancelled) return;
       setState(() {
         _pickedPath = file.path;
         _inputMetadata = inputMeta;
         _error = null;
       });
       await _process();
+    } on SharpCancelledException {
+      // Cancelled while reading metadata.
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = 'Failed to pick photo: $e');
@@ -148,6 +153,10 @@ class _DemoHomePageState extends State<_DemoHomePage> {
       final meta = await Sharp.fromBytes(bytes).metadata(cancelToken: token);
       sw.stop();
       if (!mounted || token.isCancelled) return;
+      final previous = _outputBytes;
+      if (previous != null) {
+        PaintingBinding.instance.imageCache.evict(MemoryImage(previous));
+      }
       setState(() {
         _outputBytes = bytes;
         _metadata = meta;
