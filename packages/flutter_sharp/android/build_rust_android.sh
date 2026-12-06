@@ -8,7 +8,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 RUST_DIR="$REPO_ROOT/rust"
 
 JNI_LIBS_DIR="${RUST_JNI_LIBS_DIR:-$SCRIPT_DIR/build/rustJniLibs}"
-PREBUILT_TAG="${SHARP_PREBUILT_TAG:-v0.2.0}"
+PREBUILT_TAG="${SHARP_PREBUILT_TAG:-v0.2.1}"
 PREBUILT_URL="https://github.com/alenpaulvarghese/sharp_dart/releases/download/${PREBUILT_TAG}/flutter_sharp-android.tar.gz"
 CACHE_DIR="${SHARP_CACHE_DIR:-$HOME/.cache/flutter_sharp/$PREBUILT_TAG}"
 
@@ -20,8 +20,8 @@ if [[ "${SHARP_FORCE_LOCAL_BUILD:-0}" != "1" ]] && [[ ! -f "$RUST_DIR/Cargo.toml
     echo "Downloading prebuilt flutter_sharp Android binaries ($PREBUILT_TAG)..."
     curl -fL "$PREBUILT_URL" -o "$ARCHIVE"
   fi
-  if [[ "$PREBUILT_TAG" == "v0.2.0" ]]; then
-    EXPECTED_SHA="175732ffd8ae086118439207c7fcb441340934bb27ce07a46bb264854623c94f"
+  if [[ "$PREBUILT_TAG" == "v0.2.1" ]]; then
+    EXPECTED_SHA="8578dc210d5bf719daa82de2212eecf3bd446bb73047c5c621b910e642c3f323"
     if command -v sha256sum >/dev/null 2>&1; then
       ACTUAL_SHA="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
     else
